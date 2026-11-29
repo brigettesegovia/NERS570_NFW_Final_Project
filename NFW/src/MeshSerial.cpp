@@ -43,9 +43,9 @@ namespace NBody
         _density.resize(this->_nx*this->_ny*this->_nz, 0.0);
         size_t even_x = this->_nx%2; size_t even_y = this->_ny%2; size_t even_z = this->_nz%2;
         vector<size_t> cx(even_x+1,0); vector<size_t> cy(even_y+1,0); vector<size_t> cz(even_z+1,0);
-        cx[0] = this->_nx / 2; if (not even_x) cx[1] = cx[0] + 1;
-        cy[0] = this->_ny / 2; if (not even_y) cy[1] = cy[0] + 1;
-        cz[0] = this->_nz / 2; if (not even_z) cz[1] = cz[0] + 1;
+        cx[0] = this->_nx / 2; if (even_x) cx[1] = cx[0] + 1;
+        cy[0] = this->_ny / 2; if (even_y) cy[1] = cy[0] + 1;
+        cz[0] = this->_nz / 2; if (even_z) cz[1] = cz[0] + 1;
         double mtot = 1.0;
         double dens_div = double(cx.size() * cy.size() * cz.size());
         for (size_t i=0; i<cx.size(); i++)
@@ -475,8 +475,8 @@ namespace NBody
         vector<double> phim = phi0;
         for (size_t t=0; t<phim.size(); t++)
         {
-            for (size_t n=0; n<m+1; n++) phim[t] += V[n][t]*ym[n];
-            if (t%1000==0) cout << phim[t] << "\n" << endl; 
+            for (size_t n=0; n<m; n++) phim[t] += V[n][t]*ym[n];
+            //if (t%1000==0) cout << phim[t] << "\n" << endl; 
         }
         // return phim & residual
         return {phim, res};
