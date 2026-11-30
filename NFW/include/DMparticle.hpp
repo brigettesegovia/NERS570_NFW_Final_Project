@@ -15,6 +15,7 @@ namespace NBody
             double _mass = 0;                // particle mass
             vector<double> _pos = {0, 0, 0}; // 3D particle position
             vector<double> _vel = {0, 0, 0}; // 3D particle velocity
+            vector<double> _acc = {0, 0, 0}; // 3D particle acceleration
             // other attributes?
         
         public:
@@ -34,14 +35,17 @@ namespace NBody
             [[nodiscard]] double         getMass() const noexcept { return _mass; }
             [[nodiscard]] vector<double> getPos()  const noexcept { return _pos; }
             [[nodiscard]] vector<double> getVel()  const noexcept { return _vel; }
+            [[nodiscard]] vector<double> getAcc()  const noexcept { return _acc; }
 
             // setters
-            void setMass(const double mass);
-            // can set position/velocity either with a vector or three separate values
+            // void setMass(const double mass);
+            // can set position/velocity/acceleration either with a vector or three separate values
             void setPos(const vector<double> pos);
             void setPos(const double pos_x, const double pos_y, const double pos_z);
             void setVel(const vector<double> vel);
             void setVel(const double vel_x, const double vel_y, const double vel_z);
+            void setAcc(const vector<double> acc);
+            void setAcc(const double acc_x, const double acc_y, const double acc_z);
 
             // other methods?
     };

@@ -85,17 +85,6 @@ namespace NBody
     }
 
     /**
-     * @brief Set particle velocity with a vector
-     * 
-     * @param pos: 3D Cartesian velocity of particle (double vector)
-     */
-    void DMparticle::setVel(const vector<double> vel)
-    {
-        assert(vel.size()==3);
-        this->_vel = vel;
-    }
-
-    /**
      * @brief Set particle velocity with individual components
      * 
      * @param vel_x: x component (double)
@@ -107,4 +96,37 @@ namespace NBody
         this->_vel = {vel_x, vel_y, vel_z};
     }
 
+    /**
+     * @brief Set particle velocity with a vector
+     * 
+     * @param vel: 3D Cartesian velocity of particle (double vector)
+     */
+    void DMparticle::setVel(const vector<double> vel)
+    {
+        assert(vel.size()==3);
+        this->_vel = vel;
+    }
+
+    /**
+     * @brief Set particle acceleration with a vector
+     * 
+     * @param acc: 3D Cartesian velocity of particle (double vector)
+     */
+    void DMparticle::setAcc(const vector<double> acc)
+    {
+        assert(acc.size()==3);
+        this->_acc = acc;
+    }
+
+    /**
+     * @brief Set particle acceleration with individual components
+     * 
+     * @param acc_x: x component (double)
+     * @param acc_y: y component (double)
+     * @param acc_z: z component (double)
+     */
+    void DMparticle::setAcc(const double acc_x, const double acc_y, const double acc_z)
+    {
+        this->_acc = {acc_x, acc_y, acc_z};
+    }
 }
