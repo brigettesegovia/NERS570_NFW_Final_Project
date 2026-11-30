@@ -570,10 +570,10 @@ namespace NBody
      * 
      * Currently a placeholder for the numerical implementation
      */
-    void MeshSerial::UpdateParticlePositions()
-    {
-        cout << "Updating particle positions..." << endl;
-    }
+    // void MeshSerial::UpdateParticlePositions()
+    // {
+    //     cout << "Updating particle positions..." << endl;
+    // }
     
     /** 
      * @brief Update the velocities of particles contained in the mesh
@@ -582,10 +582,10 @@ namespace NBody
      * 
      * Currently a placeholder for the numerical implementation
      */
-    void MeshSerial::UpdateParticleVelocities()
-    {
-        cout << "Updating particle velocities..." << endl;
-    }
+    // void MeshSerial::UpdateParticleVelocities()
+    // {
+    //     cout << "Updating particle velocities..." << endl;
+    // }
 
     /**
      * @brief Initialize particles within the mesh

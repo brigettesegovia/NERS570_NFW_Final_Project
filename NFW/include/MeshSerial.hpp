@@ -37,6 +37,12 @@ namespace NBody
             // NOTE: WILL HAVE TO REWRITE A BUNCH OF STUFF
             // TO USE ARRAYS INSTEAD OF VECTORS OF VECTORS
             // FUCK
+            double _residual = 0.0; // NOTE: REWORK GMRES TO HAVE RESIDUAL BE CLASS ATTRIBUTE
+            // for use in leapfrog integration
+            double _time = 0.0;
+            size_t _step = 0;
+            double _total_potential_energy = 0.0;
+            double _total_kinetic_energy = 0.0;
 
         public:
             // Constructors
@@ -62,14 +68,23 @@ namespace NBody
 
             void CalculatePotential(const size_t restart, const size_t maxiter, const double tol); //override;
             void CalculateDensity() override;
-            void UpdateParticlePositions() override;
-            void UpdateParticleVelocities() override;
+            void UpdateParticlePositions(const double dt);
+            void UpdateParticleVelocities(const double dt);
             void InitializeParticles() override;
             size_t Calc1DIndex(const size_t i, const size_t j, const size_t k);
             // needed for GMRES 
             tuple<vector<double>, double> GMRES(const vector<double> x0, const size_t m, const double tol); // return only result vector for now
             tuple<vector<double>, double> LeastSquares(vector<vector<double>> H, const double beta);
             NBody::Matrix ConstructGivens(vector<double> v, size_t i, size_t j);
+            // needed for leapfrog integration
+            void LeapfrogStep(const double dt, size_t restart, size_t maxiter_pot, double tol);
+            void LeapfrogIntegrate(const double dt, const double tmax, const size_t ndt_save, const size_t ndt_track, 
+                                   size_t restart, size_t maxiter_pot, double tol);
+            void UpdateTotalKineticEnergy();
+            void UpdateParticleAccelerations();
+            void SaveProgress();
+            void TrackProgress();
+
     };
 }
 
