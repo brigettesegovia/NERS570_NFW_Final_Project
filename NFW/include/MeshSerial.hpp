@@ -4,7 +4,8 @@
 #include <stddef.h>
 
 #include "Mesh.hpp"
-#include "Matrix.hpp"
+// #include "Matrix.hpp"
+#include <vector>
 
 using namespace std;
 
@@ -14,12 +15,13 @@ namespace NBody
     {
         private:
             // mesh attributes
-            Matrix _potential;
-            Matrix _density;
+            vector<double> _potential;
+            vector<double> _density;
 
         public:
             // Constructors
             MeshSerial() = default;
+            MeshSerial(const size_t N, const double boxSize);
 
             // Copy and move constructors
             MeshSerial(const MeshSerial& other) = default;
@@ -31,8 +33,8 @@ namespace NBody
             ~MeshSerial() override = default;
 
             // Getters
-            [[nodiscard]] const Matrix& getPotential() const noexcept { return _potential; }
-            [[nodiscard]] const Matrix& getDensity() const noexcept { return _density; }
+            [[nodiscard]] const vector<double>& getPotential() const noexcept { return _potential; }
+            [[nodiscard]] const vector<double>& getDensity() const noexcept { return _density; }
 
             // Methods
             void CalculatePotential() override;

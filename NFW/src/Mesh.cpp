@@ -5,6 +5,8 @@
 #include <array>
 #include <cassert>
 #include <iostream>
+#include <cmath>
+#include <stdexcept>
 
 using namespace std;
 
@@ -13,6 +15,30 @@ namespace NBody
     using namespace std;
 
     // constructors
+
+    /**
+     * @brief Constructs a uniform cubic mesh.
+     *
+     * Initializes the mesh resolution, physical box size,
+     * and spacing between mesh points.
+     *
+     * @param N: Number of mesh points per dimension
+     * @param boxSize: Physical length of the box (L)
+     */
+    Mesh::Mesh(const size_t N, const double boxSize)
+    {
+        // Check that mesh dimensions are valid
+        if (N < 2 || !isfinite(boxSize) || boxSize <= 0.0)
+        {
+            throw invalid_argument("Invalid mesh dimensions.");
+        }
+
+        _N = N;
+        _boxSize = boxSize;
+
+        // Include both endpoints: 0 and L
+        _dx = boxSize / static_cast<double>(N - 1);
+    }
 
     /**
      * @brief Default constructor for Mesh
