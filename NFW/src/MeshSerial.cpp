@@ -37,7 +37,7 @@ namespace NBody
     _nx(nx), _ny(ny), _nz(nz), _dx(dx), _dy(dy), _dz(dz)
     {
         // construct 7-point stencil
-        this->_stencil = _ConstructStencil();
+        this->_stencil = _ConstructStencils();
         // initialize density as "point mass" (>0 in center cell, 0 everywhere else)
         // THIS IS FOR TESTING ONLY! REMOVE LATER!
         _density.resize(this->_nx*this->_ny*this->_nz, 0.0);
@@ -132,7 +132,7 @@ namespace NBody
      * of the potential. This is a private method meant to be used internally
      * when the serial `Mesh` is initialized.
      */
-    Matrix MeshSerial::_ConstructStencil()
+    Matrix MeshSerial::_ConstructStencils()
     {
         // initialize stencil
         size_t stencil_size = this->_nx * this->_ny * this->_nz;
@@ -540,15 +540,16 @@ namespace NBody
         }
         // set potential to potential_temp no matter what for now?
         this->_potential = potential_temp;
-        // what do if failure to converge?
+        // what do if failure to converge? ask steven...
+        // NOTE: ADD INDICATION OF TIME(STEP) IN FAILURE TO CONVERGE MESSAGE
         if (iter >= maxiter)
         {
             cout << "GMRES failed to converge within maximimum number of iterations (" << maxiter << ")!\n" << endl;
         }
-        else
-        {
-            cout << "GMRES converged in " << iter-1 << " iterations!\n" << endl;
-        }
+        // else
+        // {
+        //     cout << "GMRES converged in " << iter-1 << " iterations!\n" << endl;
+        // }
     }
 
     /**

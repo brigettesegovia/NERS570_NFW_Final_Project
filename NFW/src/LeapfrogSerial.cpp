@@ -55,14 +55,87 @@ namespace NBody{
             
             // update position
             for (size_t i=0; i<3; i++) vel[i] += acc[i]*dt;
-            particle.setVel(acc);
+            particle.setVel(vel);
         }
     }
 
     void MeshSerial::UpdateParticleAccelerations()
     {
+        // reset total UGrav of particles
+        this->_total_potential_energy = 0.0;
         // updates accelerations AND total potential energy!!!!!!!
-        cout << "Updating particle accelerations..." << endl;
+
+        // get gradient of potential at each point on the grid using a stencil
+        vector<double> partial_x_potential = this->_stencil_grad_x.MatVec(_potential);
+        vector<double> partial_y_potential = this->_stencil_grad_y.MatVec(_potential);
+        vector<double> partial_z_potential = this->_stencil_grad_z.MatVec(_potential);
+       
+        // doing nearest grid point assignment for now until 
+        // actual CIC particle-mesh assignment is ready to go
+        // REPLACE LATER
+
+        for (DMparticle particle : _particles)
+        {
+            
+            // (approximate) potential at position of particle
+            double particle_potential;
+            double fac;
+            
+            // get rough idea of index position of particle
+            // by dividing its position vector by dx, dy, dz
+            // NOTE: THIS ASSUMES PHYSICAL POSITION (0,0,0)
+            // CORRESPONDS TO INDEX POSITION (0,0,0)
+            vector<double> idx_pos (3);
+            vector<double> real_pos = particle.getPos();
+            // maybe change dx, dy, dz to be in a vector?
+            // eh it's probably fine
+            idx_pos[0] = real_pos[0]/this->_dx;
+            idx_pos[1] = real_pos[1]/this->_dy;
+            idx_pos[2] = real_pos[2]/this->_dx;
+            // check to make sure it's within the bounds of the mesh still
+            if 
+                ( 
+                    // +/- 0.5 because we need to account for the cell widths
+                    ((idx_pos[0]<= static_cast<double>(this->_nx)+0.5) && (idx_pos[0]>=-0.5)) &&
+                    ((idx_pos[1]<= static_cast<double>(this->_ny)+0.5) && (idx_pos[1]>=-0.5)) &&
+                    ((idx_pos[2]<= static_cast<double>(this->_nz)+0.5) && (idx_pos[2]>=-0.5))
+                )
+            {
+                // if so, get closest mesh cell center
+                vector<size_t> closest_idx (3);
+                for (size_t i=0; i<3; i++)
+                {
+                    closest_idx[i] = ceil(idx_pos[i]) - idx_pos[i] <= 0.5 ? 
+                                          static_cast<size_t>(ceil(idx_pos[i]))
+                                        : static_cast<size_t>(floor(idx_pos[i]));
+                }
+ 
+                size_t idx_1d = Calc1DIndex(closest_idx[0], closest_idx[1], closest_idx[2]);
+                // get potential there
+                particle_potential = _potential[idx_1d];
+                // factor for multiplying by potential energy there
+                fac = 0.5;
+                
+                // also get gradient of potential there
+                // and use it to calculate acceleration
+                particle.setAcc(-partial_x_potential[idx_1d],
+                                -partial_y_potential[idx_1d],
+                                -partial_z_potential[idx_1d]);    
+            }
+            else
+            {
+                // approximate potential as point mass?
+                // code up later
+                particle_potential = 0.0;
+                fac = 1.0;
+                particle.setAcc(0.0, 0.0, 0.0);
+            }
+
+           // add to gravitational potential energy
+           // REPLACE _G WITH CONSTANT EVENTUALLY
+           this->_total_potential_energy -= this->_G*fac*particle.getMass()*particle_potential;
+        }
+
     }
 
     void MeshSerial::UpdateTotalKineticEnergy()
@@ -93,7 +166,7 @@ namespace NBody{
         UpdateParticlePositions(dt);       //       x_i = x_(i-1) + v_(i-1/2)*dt
         // calculate new density from updated positions
         CalculateDensity();
-        // calculate new potential from updatde density
+        // calculate new potential from updated density
         CalculatePotential(restart, maxiter_pot, tol);
         // update particle accelerations and total gravitational potential energy
         UpdateParticleAccelerations();     //    -> a_i
@@ -104,10 +177,18 @@ namespace NBody{
     }
 
     void MeshSerial::SaveProgress() // save progress to file
-    {}
+    {
+        // WE SHOULD PROBABLY AGREE ON A UNIFIED OUTPUT FILE SETUP
+    }
 
     void MeshSerial::TrackProgress() // print current progress to terminal
-    {}
+    {
+        // to print out:
+        // step # and time
+        // KE, UGrav, Etot, latest residual
+        // potential at center(ish)? density at center(ish)?
+        // dE/dt?  
+    }
 
     void MeshSerial::LeapfrogIntegrate(const double dt, const double tmax, 
                                        const size_t ndt_save, const size_t ndt_track,
@@ -118,8 +199,8 @@ namespace NBody{
        
         // current time - start at zero
         this->_time = 0.0;
-        // get number of steps - error on side of going slightly *over* tmax
-        size_t nsteps = (size_t) ceil(tmax/dt);
+        // get number of steps - err on side of going slightly *under* tmax
+        size_t nsteps = (size_t) floor(tmax/dt);
 
         // start with a calculation of the potential
         // and resulting accelerations and energies 
@@ -131,7 +212,7 @@ namespace NBody{
         // save results to file
         SaveProgress();
 
-        // iterate up to (ROUGHLY) tmax - actually to tmax+dt to give some wiggle room
+        // iterate up to (ROUGHLY) tmax 
         // and not accidentally cut the iteration short
         for (this->_step=1; this->_step<=nsteps; this->_step++)
         {

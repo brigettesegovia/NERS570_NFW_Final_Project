@@ -30,9 +30,9 @@ namespace NBody
             size_t _ncols = 0;                           // number of columns
             size_t _nnz = 0;                             // total number of nonzero elements
             CoeffMap _buildCoeff;                        // stores nonzero values pre-assembly
-            vector<double> _values;                       // stores nonzero values post-assembly
-            vector<size_t> _row_ptr;                      // indices of the first nonzero in each row in values
-            vector<size_t> _col_idx;                      // column indices of nonzeros
+            vector<double> _values;                      // stores nonzero values post-assembly
+            vector<size_t> _row_ptr;                     // indices of the first nonzero in each row in values
+            vector<size_t> _col_idx;                     // column indices of nonzeros
             
 
         public:

@@ -28,12 +28,18 @@ namespace NBody
             // value of G set to 1 for now, will update with actual units later once everything is working.
             double _G = 1;
             // for GMRES - 7 point stencil matrix 
-            // with 0 boundary conditions
+            // with 0 boundary conditions for Laplacian
             // NOTE TO SELF: ADD X,Y,Z SIZE 
             // OF GRID TO MESH CLASS
-            Matrix _stencil{1,1}; // 
+            Matrix _stencil{1,1}; // NOTE: RENAME TO _stencil_laplace FOR CLARITY
+            // for particle dynamics - 5 point stencil matrices
+            // for getting first partial derivative in each direction
+            // and thus constructing gradient
+            Matrix _stencil_grad_x{1,1};
+            Matrix _stencil_grad_y{1,1};
+            Matrix _stencil_grad_z{1,1};
             // function to create stencil
-            Matrix _ConstructStencil();
+            Matrix _ConstructStencils();
             // NOTE: WILL HAVE TO REWRITE A BUNCH OF STUFF
             // TO USE ARRAYS INSTEAD OF VECTORS OF VECTORS
             // FUCK

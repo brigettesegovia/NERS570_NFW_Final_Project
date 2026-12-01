@@ -43,8 +43,8 @@ namespace NBody
             // abstract methods
             //virtual void CalculatePotential() = 0;
             virtual void CalculateDensity() = 0;
-            virtual void UpdateParticlePositions() = 0;
-            virtual void UpdateParticleVelocities() = 0;
+            // virtual void UpdateParticlePositions() = 0;
+            // virtual void UpdateParticleVelocities() = 0;
             virtual void InitializeParticles() = 0;
 
     };
