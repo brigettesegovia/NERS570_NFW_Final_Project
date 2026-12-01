@@ -11,6 +11,10 @@ using namespace std;
 
 namespace NBody
 {
+    
+    constexpr double G_GRAV = 4.30091e-6;             // gravitational constant [kpc (km/s)^2 / Msun]
+    constexpr double PI     = 3.14159265358979323846; // pi lol
+    
     class Mesh
     { 
         protected: 
@@ -24,9 +28,19 @@ namespace NBody
             // particles contained in the mesh
             vector<DMparticle> _particles;
 
+            // size of mesh along x, y, and z dimensions
+            // in number of mesh cells
+            size_t _nx;
+            size_t _ny;
+            size_t _nz;
+            // size of mesh cells along each dimension
+            double _dx;
+            double _dy;
+            double _dz;
+
         public:
             // constructor
-            Mesh() = default;
+            Mesh(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz);
 
             // copy and move constructors
             Mesh(const Mesh& other) = default;
@@ -39,6 +53,12 @@ namespace NBody
 
             // getters
             [[nodiscard]] size_t*** getPosition() const noexcept { return _position; }
+            [[nodiscard]] size_t    getNx()       const noexcept { return _nx; }
+            [[nodiscard]] size_t    getNy()       const noexcept { return _ny; }
+            [[nodiscard]] size_t    getNz()       const noexcept { return _nz; }
+            [[nodiscard]] double    getDx()       const noexcept { return _dx; }
+            [[nodiscard]] double    getDy()       const noexcept { return _dy; }
+            [[nodiscard]] double    getDz()       const noexcept { return _dz; }
             
             // abstract methods
             //virtual void CalculatePotential() = 0;

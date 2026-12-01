@@ -17,10 +17,19 @@ namespace NBody
     /**
      * @brief Default constructor for Mesh
      *
-     * Initializes a mesh object.
+     * Initializes a mesh object with a given number of cells along each dimension
+     * and a given cell size in each dimension.
      *
-     * Defaulted in Mesh.hpp
+     * @param nx: (size_t) Number of cells in x dimension
+     * @param ny: (size_t) Number of cells in y dimension
+     * @param nx: (size_t) Number of cells in z dimension
+     * @param dx: (double) Size (length) of a cell along x dimension *in kpc*
+     * @param dy: (double) Size (length) of a cell along y dimension *in kpc*
+     * @param dz: (double) Size (length) of a cell along z dimension *in kpc*
      */
+    Mesh::Mesh(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz):
+    _nx(nx), _ny(ny), _nz(nz), _dx(dx), _dy(dy), _dz(dz)
+    {}
 
     /**
      * @brief Copy constructor for Mesh
