@@ -38,9 +38,13 @@ namespace NBody
             double _dy;
             double _dz;
 
+            // Calculate the d
+            // double _boxSize = 0.0; // physical box size (L)
+
         public:
             // constructor
             Mesh(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz);
+            // Mesh(const size_t N, const double boxSize);
 
             // copy and move constructors
             Mesh(const Mesh& other) = default;
@@ -59,6 +63,9 @@ namespace NBody
             [[nodiscard]] double    getDx()       const noexcept { return _dx; }
             [[nodiscard]] double    getDy()       const noexcept { return _dy; }
             [[nodiscard]] double    getDz()       const noexcept { return _dz; }
+            // [[nodiscard]] size_t getN() const noexcept { return _N; }
+            // [[nodiscard]] double getDx() const noexcept { return _dx; }
+            // [[nodiscard]] double getBoxSize() const noexcept { return _boxSize; }
             
             // abstract methods
             virtual void CalculatePotential() = 0;

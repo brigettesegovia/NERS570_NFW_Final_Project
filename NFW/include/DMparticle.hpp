@@ -8,6 +8,13 @@ using namespace std;
 
 namespace NBody
 {
+    // Stores a particle's contribution to a mesh point.
+    struct MeshContribution
+    {
+        size_t i, j, k;  // 3D mesh indices
+        double weight;   // CIC interpolation weight
+    };
+
     class DMparticle
     {
         private:
@@ -46,6 +53,12 @@ namespace NBody
             void setVel(const double vel_x, const double vel_y, const double vel_z);
             void setAcc(const vector<double> acc);
             void setAcc(const double acc_x, const double acc_y, const double acc_z);
+
+            // Particle-in-Cell methods
+            [[nodiscard]] vector<MeshContribution> MeshPointAssignment(
+                const double dx,
+                const size_t N
+            ) const;
 
             // other methods?
     };
