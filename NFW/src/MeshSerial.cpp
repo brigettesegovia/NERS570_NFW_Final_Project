@@ -4,6 +4,8 @@
 #include <vector>
 #include <cassert>
 #include <iostream>
+#include <cmath>
+#include <random>
 
 using namespace std;
 
@@ -145,9 +147,25 @@ namespace NBody
      * 
      * Currently a placeholder for the numerical implementation
      */
-    void MeshSerial::InitializeParticles()
+    void MeshSerial::InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05)
     {
         cout << "Initializing particles in serial mesh..." << endl;
+        random_device rd;
+        mt19937 gen(rd());
+        uniform_real_distribution<double> uniform_dist(0.0, 1.0);
+        normal_distribution<double> normal_dist(0, vel_disp_stddev);
+
+        for (int i = 0; i < nParticles; i++) {
+            double r = radius * pow(uniform_dist(gen), 1.0/3.0);
+            double theta = M_PI * uniform_dist(gen);
+            double phi = 2.0 * M_PI * uniform_dist(gen);
+            vector<double> pos = {r * sin(theta) * cos(phi), r * sin(theta) * sin(phi), r * cos(theta)};
+            
+            vector<double> vel = {0.0+normal_dist(gen), 0.0+normal_dist(gen), 0.0+normal_dist(gen)};
+            
+            _particles.emplace_back(1.0/nParticles, pos, vel);
+        }
+
     }
     
 }

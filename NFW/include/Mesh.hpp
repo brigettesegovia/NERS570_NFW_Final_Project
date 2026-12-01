@@ -45,7 +45,8 @@ namespace NBody
             virtual void CalculateDensity() = 0;
             virtual void UpdateParticlePositions() = 0;
             virtual void UpdateParticleVelocities() = 0;
-            virtual void InitializeParticles() = 0;
+            // initialize method takes number of particles, distribution radius, and 
+            virtual void InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05) = 0;
 
     };
 }
