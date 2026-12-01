@@ -38,7 +38,7 @@ namespace NBody
             void CalculateDensity() override;
             void UpdateParticlePositions() override;
             void UpdateParticleVelocities() override;
-            void InitializeParticles() override;
+            void InitializeParticles(const int nParticles = 100000, const double radius = 10, const double virial_ratio = 0.05) override;
     };
 }
 
