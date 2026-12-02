@@ -110,7 +110,7 @@ namespace NBody
     /**
      * @brief Set particle acceleration with a vector
      * 
-     * @param acc: 3D Cartesian velocity of particle (double vector)
+     * @param acc: 3D Cartesian acceleration of particle (double vector)
      */
     void DMparticle::setAcc(const vector<double> acc)
     {
