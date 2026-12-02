@@ -20,8 +20,7 @@ namespace NBody
 
         public:
             // Constructors
-            MeshSerial() = default;
-            MeshSerial(const size_t N, const double boxSize);
+            MeshSerial(const size_t nx, const size_t ny, const size_t nz, const double boxSize);
 
             // Copy and move constructors
             MeshSerial(const MeshSerial& other) = default;

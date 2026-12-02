@@ -30,18 +30,94 @@ double GetGridVolume(
     size_t i,
     size_t j,
     size_t k,
-    size_t N,
-    double dx
+    size_t nx,
+    size_t ny,
+    size_t nz,
+    double dx,
+    double dy,
+    double dz
 )
 {
     size_t boundaryCount = 0;
 
-    if (i == 0 || i == N - 1) ++boundaryCount;
-    if (j == 0 || j == N - 1) ++boundaryCount;
-    if (k == 0 || k == N - 1) ++boundaryCount;
+    if (i == 0 || i == nx - 1) ++boundaryCount;
+    if (j == 0 || j == ny - 1) ++boundaryCount;
+    if (k == 0 || k == nz - 1) ++boundaryCount;
 
-    return (dx * dx * dx) /
+    return (dx * dy * dz) /
            static_cast<double>(1 << boundaryCount);
+}
+
+
+// Test that a particle outside the mesh throws an exception
+void TestOutsideParticle(
+    const vector<double>& position,
+    const double dx,
+    const double dy,
+    const double dz,
+    const size_t nx,
+    const size_t ny,
+    const size_t nz
+)
+{
+    DMparticle particle(
+        5.0,
+        position,
+        vector<double>{0.0, 0.0, 0.0}
+    );
+
+    bool caughtException = false;
+
+    try
+    {
+        const auto contributions =
+            particle.MeshPointAssignment(dx, dy, dz, nx, ny, nz);
+    }
+    catch (const out_of_range& error)
+    {
+        caughtException = true;
+
+        cout << "Caught expected exception: "
+             << error.what() << endl;
+    }
+
+    assert(caughtException);
+    assert(particle.IsInMesh() == false);
+}
+
+
+// Test that a particle on the mesh boundary is accepted
+void TestInsideParticle(
+    const vector<double>& position,
+    const size_t expectedContributions,
+    const double dx,
+    const double dy,
+    const double dz,
+    const size_t nx,
+    const size_t ny,
+    const size_t nz
+)
+{
+    DMparticle particle(
+        5.0,
+        position,
+        vector<double>{0.0, 0.0, 0.0}
+    );
+
+    const auto contributions =
+        particle.MeshPointAssignment(dx, dy, dz, nx, ny, nz);
+
+    assert(particle.IsInMesh() == true);
+    assert(contributions.size() == expectedContributions);
+
+    double weightSum = 0.0;
+
+    for (const auto& contribution : contributions)
+    {
+        weightSum += contribution.weight;
+    }
+
+    assert(abs(weightSum - 1.0) < 1e-12);
 }
 
 
@@ -51,17 +127,21 @@ int main()
 
 
     // Initialize mesh
-    const size_t N = 6;
+    const size_t nx = 6;
+    const size_t ny = 7;
+    const size_t nz = 8;
     const double L = 5.0;
 
-    TestMeshSerial mesh(N, L);
+    TestMeshSerial mesh(nx, ny, nz, L);
 
     const double dx = mesh.getDx();
+    const double dy = mesh.getDy();
+    const double dz = mesh.getDz();
 
     cout << "\nMesh initialized:" << endl;
-    cout << "Resolution: " << N << " x " << N << " x " << N << endl;
+    cout << "Resolution: " << nx << " x " << ny << " x " << nz << endl;
     cout << "Box size: " << L << endl;
-    cout << "Grid spacing: " << dx << endl;
+    cout << "Grid spacing: " << dx << ", " << dy << ", " << dz << endl;
 
 
     // TEST 1: CIC particle assignment
@@ -70,28 +150,29 @@ int main()
 
     DMparticle particle1(
         8.0,
-        vector<double>{1.25, 2.5, 3.75},
+        vector<double>{1.25, 2.25, 3.25},
         vector<double>{0.0, 0.0, 0.0}
     );
 
     const auto contributions =
-        particle1.MeshPointAssignment(dx, N);
+        particle1.MeshPointAssignment(dx, dy, dz, nx, ny, nz);
 
     double weightSum = 0.0;
 
     for (const auto& contribution : contributions)
     {
         cout << "Grid point ("
-             << contribution.i << ", "
-             << contribution.j << ", "
-             << contribution.k << ") "
-             << "Weight: " << contribution.weight << endl;
+            << contribution.i << ", "
+            << contribution.j << ", "
+            << contribution.k << ") "
+            << "Weight: " << contribution.weight << endl;
 
         weightSum += contribution.weight;
     }
 
     assert(contributions.size() == 8);
     assert(abs(weightSum - 1.0) < 1e-12);
+    assert(particle1.IsInMesh() == true);
 
     cout << "Total CIC weight: " << weightSum << endl;
     cout << "TEST 1 PASSED!" << endl;
@@ -115,18 +196,18 @@ int main()
     cout << "TEST 2 PASSED!" << endl;
 
 
-    // TEST 3: Boundary assignment
+    // TEST 3: Lower boundary assignment
 
-    cout << "\nTEST 3: Boundary assignment" << endl;
+    cout << "\nTEST 3: Lower boundary assignment" << endl;
 
     DMparticle boundaryParticle(
         4.0,
-        vector<double>{0.25, 0.5, 0.75},
+        vector<double>{0.0, 0.5, 0.75},
         vector<double>{0.0, 0.0, 0.0}
     );
 
     const auto boundaryContributions =
-        boundaryParticle.MeshPointAssignment(dx, N);
+        boundaryParticle.MeshPointAssignment(dx, dy, dz, nx, ny, nz);
 
     double boundaryWeightSum = 0.0;
 
@@ -143,6 +224,7 @@ int main()
 
     assert(boundaryWeightSum > 0.0);
     assert(abs(boundaryWeightSum - 1.0) < 1e-12);
+    assert(boundaryParticle.IsInMesh() == true);
 
     cout << "TEST 3 PASSED!" << endl;
 
@@ -158,15 +240,16 @@ int main()
     );
 
     const auto upperContributions =
-        upperBoundaryParticle.MeshPointAssignment(dx, N);
+        upperBoundaryParticle.MeshPointAssignment(dx, dy, dz, nx, ny, nz);
 
     assert(upperContributions.size() == 1);
 
-    assert(upperContributions[0].i == N - 1);
-    assert(upperContributions[0].j == N - 1);
-    assert(upperContributions[0].k == N - 1);
+    assert(upperContributions[0].i == nx - 1);
+    assert(upperContributions[0].j == ny - 1);
+    assert(upperContributions[0].k == nz - 1);
 
     assert(abs(upperContributions[0].weight - 1.0) < 1e-12);
+    assert(upperBoundaryParticle.IsInMesh() == true);
 
     cout << "Upper boundary assignment passed!" << endl;
 
@@ -175,77 +258,100 @@ int main()
 
     cout << "\nTEST 4: Mesh density calculation" << endl;
 
-    mesh.AddParticle(particle1);
-    mesh.AddParticle(boundaryParticle);
+    // Create a mesh and add two particles
+    TestMeshSerial densityMesh(nx, ny, nz, L);
 
-    mesh.CalculateDensity();
+    densityMesh.AddParticle(
+        DMparticle(
+            8.0,
+            vector<double>{1.25, 2.25, 3.25},
+            vector<double>{0.0, 0.0, 0.0}
+        )
+    );
 
-    const vector<double>& density = mesh.getDensity();
+    densityMesh.AddParticle(
+        DMparticle(
+            4.0,
+            vector<double>{0.0, 0.5, 0.75},
+            vector<double>{0.0, 0.0, 0.0}
+        )
+    );
 
-    // Check that density storage has the correct size
-    assert(density.size() == N * N * N);
+    // Calculate density
+    densityMesh.CalculateDensity();
 
+    // Integrate density over the mesh
     double totalMass = 0.0;
 
-    // Integrate density over the entire mesh
-    for (size_t i = 0; i < N; ++i)
+    for (size_t i = 0; i < nx; ++i)
     {
-        for (size_t j = 0; j < N; ++j)
+        for (size_t j = 0; j < ny; ++j)
         {
-            for (size_t k = 0; k < N; ++k)
+            for (size_t k = 0; k < nz; ++k)
             {
-                const size_t index =
-                    i * N * N + j * N + k;
+                const size_t index = i * ny * nz + j * nz + k;
 
-                const double volume =
-                    GetGridVolume(i, j, k, N, dx);
+                const double cellVolume =
+                    GetGridVolume(i, j, k, nx, ny, nz, dx, dy, dz);
 
-                totalMass += density[index] * volume;
+                totalMass += densityMesh.getDensity()[index] * cellVolume;
             }
         }
     }
 
-    const double expectedMass =
-        particle1.getMass() + boundaryParticle.getMass();
+    // Expected integrated source = 4*pi*G*total particle mass
+    const double expectedMass = 12.0;
+    const double expectedSource = 4.0 * PI * G_GRAV * expectedMass;
 
-    cout << "Expected total mass: " << expectedMass << endl;
-    cout << "Calculated total mass: " << totalMass << endl;
+    cout << "Expected integrated source: " << expectedSource << endl;
+    cout << "Calculated integrated source: " << totalMass << endl;
 
-    assert(abs(totalMass - expectedMass) < 1e-10);
+    assert(abs(totalMass - expectedSource) < 1e-10);
 
     cout << "TEST 4 PASSED!" << endl;
 
 
-    // TEST 5: Reject outside particles
+    // TEST 5: Outside boundary handling
 
     cout << "\nTEST 5: Outside boundary handling" << endl;
 
-    DMparticle outsideParticle(
-        5.0,
-        vector<double>{-0.5, 2.0, 2.0},
-        vector<double>{0.0, 0.0, 0.0}
-    );
+    cout << "\nTesting negative x position..." << endl;
+    TestOutsideParticle({-0.5, 2.0, 2.0}, dx, dy, dz, nx, ny, nz);
 
-    bool caughtException = false;
+    cout << "\nTesting negative y position..." << endl;
+    TestOutsideParticle({2.0, -0.5, 2.0}, dx, dy, dz, nx, ny, nz);
 
-    try
-    {
-        const auto outsideContributions =
-            outsideParticle.MeshPointAssignment(dx, N);
-    }
-    catch (const out_of_range&)
-    {
-        caughtException = true;
-    }
+    cout << "\nTesting negative z position..." << endl;
+    TestOutsideParticle({2.0, 2.0, -0.5}, dx, dy, dz, nx, ny, nz);
 
-    assert(caughtException);
+    cout << "\nTesting x position beyond upper boundary..." << endl;
+    TestOutsideParticle({5.5, 2.0, 2.0}, dx, dy, dz, nx, ny, nz);
 
-    cout << "Outside particle correctly rejected." << endl;
+    cout << "\nTesting y position beyond upper boundary..." << endl;
+    TestOutsideParticle({2.0, 5.5, 2.0}, dx, dy, dz, nx, ny, nz);
+
+    cout << "\nTesting z position beyond upper boundary..." << endl;
+    TestOutsideParticle({2.0, 2.0, 5.5}, dx, dy, dz, nx, ny, nz);
+
     cout << "TEST 5 PASSED!" << endl;
+
+
+    // TEST 6: Particles exactly on mesh boundaries
+
+    cout << "\nTEST 6: Particles on mesh boundaries" << endl;
+
+    cout << "\nTesting lower x boundary..." << endl;
+    TestInsideParticle({0.0, 2.0, 2.0}, 4, dx, dy, dz, nx, ny, nz);
+
+    cout << "\nTesting upper corner..." << endl;
+    TestInsideParticle({L, L, L}, 1, dx, dy, dz, nx, ny, nz);
+
+    cout << "TEST 6 PASSED!" << endl;
 
 
     // ALL TESTS COMPLETE
 
-    cout << "ALL TESTS PASSED!" << endl;
+    cout << "\nALL TESTS PASSED!" << endl;
+
     return 0;
 }

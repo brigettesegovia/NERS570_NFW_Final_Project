@@ -20,7 +20,10 @@ namespace NBody
         protected: 
             // mesh attributes
             // position
-            size_t*** _position;
+            // size_t*** _position;
+            vector<double> _x;
+            vector<double> _y;
+            vector<double> _z;
 
             // particle association
             size_t*** _particleAssociation;
@@ -28,23 +31,22 @@ namespace NBody
             // particles contained in the mesh
             vector<DMparticle> _particles;
 
-            // size of mesh along x, y, and z dimensions
-            // in number of mesh cells
+            // number of mesh points along x, y, and z dimensions
             size_t _nx;
             size_t _ny;
             size_t _nz;
-            // size of mesh cells along each dimension
+
+            // spacing of mesh cells along each dimension
             double _dx;
             double _dy;
             double _dz;
 
-            // Calculate the d
-            // double _boxSize = 0.0; // physical box size (L)
+            // physical box size of mesh
+            double _boxSize; 
 
         public:
             // constructor
-            Mesh(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz);
-            // Mesh(const size_t N, const double boxSize);
+            Mesh(size_t nx, size_t ny, size_t nz, double boxSize);
 
             // copy and move constructors
             Mesh(const Mesh& other) = default;
@@ -56,7 +58,10 @@ namespace NBody
             virtual ~Mesh() = default;
 
             // getters
-            [[nodiscard]] size_t*** getPosition() const noexcept { return _position; }
+            // [[nodiscard]] size_t*** getPosition() const noexcept { return _position; }
+            [[nodiscard]] const vector<double>& getX() const noexcept { return _x; }
+            [[nodiscard]] const vector<double>& getY() const noexcept { return _y; }
+            [[nodiscard]] const vector<double>& getZ() const noexcept { return _z; }
             [[nodiscard]] size_t    getNx()       const noexcept { return _nx; }
             [[nodiscard]] size_t    getNy()       const noexcept { return _ny; }
             [[nodiscard]] size_t    getNz()       const noexcept { return _nz; }
@@ -65,7 +70,7 @@ namespace NBody
             [[nodiscard]] double    getDz()       const noexcept { return _dz; }
             // [[nodiscard]] size_t getN() const noexcept { return _N; }
             // [[nodiscard]] double getDx() const noexcept { return _dx; }
-            // [[nodiscard]] double getBoxSize() const noexcept { return _boxSize; }
+            [[nodiscard]] double getBoxSize() const noexcept { return _boxSize; }
             
             // abstract methods
             virtual void CalculatePotential() = 0;

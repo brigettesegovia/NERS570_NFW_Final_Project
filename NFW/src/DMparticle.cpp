@@ -72,6 +72,7 @@ namespace NBody
     {
         assert(pos.size()==3);
         this->_pos = pos;
+        _inMesh = false; // resets everytime position is called
     }
 
     /**
@@ -84,6 +85,7 @@ namespace NBody
     void DMparticle::setPos(const double pos_x, const double pos_y, const double pos_z)
     {
         this->_pos = {pos_x, pos_y, pos_z};
+        _inMesh = false; // resets everytime position is called
     }
 
     /**
@@ -135,49 +137,74 @@ namespace NBody
     /**
      * @brief Assigns a particle to its neighboring mesh points using CIC.
      *
-     * Determines the eight neighboring mesh points surrounding a particle
-     * and calculates the interpolation weight associated with each point.
+     * Checks whether the particle is inside the physical mesh boundaries,
+     * determines the neighboring mesh points, and calculates the
+     * interpolation weight associated with each point.
      *
-     * @param dx: Uniform spacing between mesh points
-     * @param N: Number of mesh points along each dimension
+     * @param dx: Uniform spacing between mesh points in the x direction
+     * @param dy: Uniform spacing between mesh points in the y direction
+     * @param dz: Uniform spacing between mesh points in the z direction
+     * @param nx: Number of mesh points along the x dimension
+     * @param ny: Number of mesh points along the y dimension
+     * @param nz: Number of mesh points along the z dimension
      *
      * @return Vector containing mesh indices and CIC weights
      */
     vector<MeshContribution> DMparticle::MeshPointAssignment(
         const double dx,
-        const size_t N
-    ) const
+        const double dy,
+        const double dz,
+        const size_t nx,
+        const size_t ny,
+        const size_t nz
+    )
     {
-        // Check that mesh dimensions are valid
-        if (dx <= 0.0 || N < 2)
+        // Check that mesh dimensions and spacings are valid
+        if (!isfinite(dx) || !isfinite(dy) || !isfinite(dz) ||
+            dx <= 0.0 || dy <= 0.0 || dz <= 0.0 ||
+            nx < 2 || ny < 2 || nz < 2)
+        {
             throw invalid_argument("Invalid mesh dimensions or spacing.");
+        }
+
+        // Check that particle position has three components
+        if (_pos.size() != 3)
+        {
+            throw invalid_argument("Particle position must have three components.");
+        }
 
         // Get particle position
         const double x = _pos[0];
         const double y = _pos[1];
         const double z = _pos[2];
 
-        // Physical mesh boundaries: [0, L] in each dimension
-        const double L = dx * static_cast<double>(N - 1);
+        // Calculate physical mesh boundaries
+        const double Lx = dx * static_cast<double>(nx - 1);
+        const double Ly = dy * static_cast<double>(ny - 1);
+        const double Lz = dz * static_cast<double>(nz - 1);
 
-        // Check that particle is inside the mesh
-        if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
-            x < 0.0 || x > L ||
-            y < 0.0 || y > L ||
-            z < 0.0 || z > L)
+        // Check whether particle is inside the physical mesh
+        _inMesh =
+            isfinite(x) && isfinite(y) && isfinite(z) &&
+            x >= 0.0 && x <= Lx &&
+            y >= 0.0 && y <= Ly &&
+            z >= 0.0 && z <= Lz;
+
+        // Throw exception if particle is outside the mesh
+        if (!_inMesh)
         {
             throw out_of_range("Particle is outside the mesh.");
         }
 
         // Convert physical coordinates to mesh coordinates
         const double gx = x / dx;
-        const double gy = y / dx;
-        const double gz = z / dx;
+        const double gy = y / dy;
+        const double gz = z / dz;
 
         // Find lower mesh-point indices
-        const long i = static_cast<long>(floor(gx));
-        const long j = static_cast<long>(floor(gy));
-        const long k = static_cast<long>(floor(gz));
+        const size_t i = static_cast<size_t>(floor(gx));
+        const size_t j = static_cast<size_t>(floor(gy));
+        const size_t k = static_cast<size_t>(floor(gz));
 
         // Fractional distances within the mesh cell
         const double u = gx - floor(gx);
@@ -193,20 +220,18 @@ namespace NBody
         vector<MeshContribution> contributions;
 
         // Loop over neighboring mesh points
-        for (long a = 0; a < 2; ++a)
+        for (size_t a = 0; a < 2; ++a)
         {
-            for (long b = 0; b < 2; ++b)
+            for (size_t b = 0; b < 2; ++b)
             {
-                for (long c = 0; c < 2; ++c)
+                for (size_t c = 0; c < 2; ++c)
                 {
-                    const long ni = i + a;
-                    const long nj = j + b;
-                    const long nk = k + c;
+                    const size_t ni = i + a;
+                    const size_t nj = j + b;
+                    const size_t nk = k + c;
 
                     // Skip mesh points outside the grid
-                    if (ni < 0 || ni >= static_cast<long>(N) ||
-                        nj < 0 || nj >= static_cast<long>(N) ||
-                        nk < 0 || nk >= static_cast<long>(N))
+                    if (ni >= nx || nj >= ny || nk >= nz)
                     {
                         continue;
                     }
@@ -214,14 +239,23 @@ namespace NBody
                     // Create mesh contribution
                     MeshContribution contribution;
 
-                    contribution.i = static_cast<size_t>(ni);
-                    contribution.j = static_cast<size_t>(nj);
-                    contribution.k = static_cast<size_t>(nk);
+                    contribution.i = ni;
+                    contribution.j = nj;
+                    contribution.k = nk;
 
                     // Calculate 3D CIC interpolation weight
-                    contribution.weight = wx[a] * wy[b] * wz[c];
+                    const double weight = wx[a] * wy[b] * wz[c];
 
-                    contributions.push_back(contribution);
+                    if (weight > 0.0)
+                    {
+                        MeshContribution contribution;
+                        contribution.i = ni;
+                        contribution.j = nj;
+                        contribution.k = nk;
+                        contribution.weight = weight;
+
+                        contributions.push_back(contribution);
+                    }
                 }
             }
         }

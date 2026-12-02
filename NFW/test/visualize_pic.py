@@ -5,9 +5,16 @@ import matplotlib.pyplot as plt
 
 # MESH PARAMETERS
 
-N = 6
+nx = 6
+ny = 7
+nz = 8
+
 L = 5.0
-dx = L / (N - 1)
+
+dx = L / (nx - 1)
+dy = L / (ny - 1)
+dz = L / (nz - 1)
+
 
 # Particle data from test_pic.cpp
 particles = [
@@ -17,7 +24,7 @@ particles = [
     },
     {
         "mass": 4.0,
-        "pos": np.array([0.25, 0.5, 0.75])
+        "pos": np.array([0.0, 0.5, 0.75])
     }
 ]
 
@@ -26,7 +33,9 @@ particles = [
 
 def cic_assignment(position):
 
-    gx, gy, gz = position / dx
+    gx = position[0] / dx
+    gy = position[1] / dy
+    gz = position[2] / dz
 
     i, j, k = int(np.floor(gx)), int(np.floor(gy)), int(np.floor(gz))
 
@@ -48,9 +57,9 @@ def cic_assignment(position):
                 nj = j + b
                 nk = k + c
 
-                if not (0 <= ni < N and
-                        0 <= nj < N and
-                        0 <= nk < N):
+                if not (0 <= ni < nx and
+                        0 <= nj < ny and
+                        0 <= nk < nz):
                     continue
 
                 weight = wx[a] * wy[b] * wz[c]
@@ -68,21 +77,21 @@ def grid_volume(i, j, k):
 
     boundary_count = 0
 
-    if i == 0 or i == N - 1:
+    if i == 0 or i == nx - 1:
         boundary_count += 1
 
-    if j == 0 or j == N - 1:
+    if j == 0 or j == ny - 1:
         boundary_count += 1
 
-    if k == 0 or k == N - 1:
+    if k == 0 or k == nz - 1:
         boundary_count += 1
 
-    return dx**3 / (2**boundary_count)
+    return (dx * dy * dz) / (2**boundary_count)
 
 
 # CALCULATE MESH DENSITY
 
-density = np.zeros((N, N, N))
+density = np.zeros((nx, ny, nz))
 
 for particle in particles:
 
@@ -104,9 +113,9 @@ print("Total particle mass:",
 print("Total deposited mass:",
       np.sum([
           density[i, j, k] * grid_volume(i, j, k)
-          for i in range(N)
-          for j in range(N)
-          for k in range(N)
+          for i in range(nx)
+          for j in range(ny)
+          for k in range(nz)
       ]))
 
 
@@ -122,28 +131,55 @@ fig = plt.figure(figsize=(10, 8))
 ax = fig.add_subplot(111, projection="3d")
 
 # Plot all mesh points
-grid = np.linspace(0, L, N)
+x_grid = np.linspace(0, L, nx)
+y_grid = np.linspace(0, L, ny)
+z_grid = np.linspace(0, L, nz)
 
 X, Y, Z = np.meshgrid(
-    grid, grid, grid, indexing="ij"
+    x_grid, y_grid, z_grid, indexing="ij"
 )
 
-ax.scatter(X.flatten(), Y.flatten(), Z.flatten(), color="lightgray", s=12, alpha=0.25, label="Mesh points")
+ax.scatter(
+    X.flatten(), Y.flatten(), Z.flatten(),
+    color="lightgray", s=12, alpha=0.25,
+    label="Mesh points"
+)
 
 # Extract CIC contributions
-points = np.array([[i * dx, j * dx, k * dx] for i, j, k, weight in contributions])
+points = np.array([
+    [i * dx, j * dy, k * dz]
+    for i, j, k, weight in contributions
+])
 
-weights = np.array([weight for i, j, k, weight in contributions])
+weights = np.array([
+    weight for i, j, k, weight in contributions
+])
 
 # Plot neighboring grid points
-scatter = ax.scatter(points[:, 0], points[:, 1], points[:, 2], c=weights, s=100 + 1200 * weights, cmap="viridis", edgecolors="black", label="CIC grid points")
+scatter = ax.scatter(
+    points[:, 0], points[:, 1], points[:, 2],
+    c=weights,
+    s=100 + 1200 * weights,
+    cmap="viridis",
+    edgecolors="black",
+    label="CIC grid points"
+)
 
 # Plot particle
-ax.scatter(position[0], position[1], position[2], color="red", marker="*", s=300, edgecolors="black", label="Particle")
+ax.scatter(
+    position[0], position[1], position[2],
+    color="red", marker="*", s=300,
+    edgecolors="black", label="Particle"
+)
 
 # Connect particle to its neighboring grid points
 for point in points:
-    ax.plot([position[0], point[0]], [position[1], point[1]], [position[2], point[2]], color="gray", linestyle="--", alpha=0.5)
+    ax.plot(
+        [position[0], point[0]],
+        [position[1], point[1]],
+        [position[2], point[2]],
+        color="gray", linestyle="--", alpha=0.5
+    )
 
 fig.colorbar(scatter, ax=ax, label="CIC weight", shrink=0.7)
 
@@ -157,7 +193,6 @@ ax.legend()
 
 plt.tight_layout()
 plt.savefig("pic_cic_assignment.png", dpi=200)
-# plt.show()
 
 
 # PLOT 2: 3D DENSITY DISTRIBUTION
@@ -169,12 +204,18 @@ ax = fig.add_subplot(111, projection="3d")
 indices = np.where(density > 0)
 
 x = indices[0] * dx
-y = indices[1] * dx
-z = indices[2] * dx
+y = indices[1] * dy
+z = indices[2] * dz
 
 rho = density[indices]
 
-scatter = ax.scatter(x, y, z, c=rho, s=80 + 400 * rho / np.max(rho), cmap="inferno", edgecolors="black")
+scatter = ax.scatter(
+    x, y, z,
+    c=rho,
+    s=80 + 400 * rho / np.max(rho),
+    cmap="inferno",
+    edgecolors="black"
+)
 
 fig.colorbar(scatter, ax=ax, label="Density", shrink=0.7)
 
@@ -186,7 +227,6 @@ ax.set_title("3D Mesh Density Distribution")
 
 plt.tight_layout()
 plt.savefig("pic_density_3d.png", dpi=200)
-# plt.show()
 
 
 # PLOT 3: 2D DENSITY SLICES
@@ -194,17 +234,41 @@ plt.savefig("pic_density_3d.png", dpi=200)
 fig, axes = plt.subplots(1, 3, figsize=(15, 5))
 
 # Select central slices
-mid = N // 2
+mid_x = nx // 2
+mid_y = ny // 2
+mid_z = nz // 2
 
 slices = [
-    (density[:, :, mid].T, "XY Slice", "X", "Y"),
-    (density[:, mid, :].T, "XZ Slice", "X", "Z"),
-    (density[mid, :, :].T, "YZ Slice", "Y", "Z")
+    (
+        density[:, :, mid_z].T,
+        "XY Slice",
+        "X", "Y",
+        [0, L, 0, L]
+    ),
+    (
+        density[:, mid_y, :].T,
+        "XZ Slice",
+        "X", "Z",
+        [0, L, 0, L]
+    ),
+    (
+        density[mid_x, :, :].T,
+        "YZ Slice",
+        "Y", "Z",
+        [0, L, 0, L]
+    )
 ]
 
-for ax, (data, title, xlabel, ylabel) in zip(axes, slices):
+for ax, (data, title, xlabel, ylabel, extent) in zip(axes, slices):
 
-    im = ax.imshow(data, origin="lower", extent=[0, L, 0, L], interpolation="nearest", cmap="inferno")
+    im = ax.imshow(
+        data,
+        origin="lower",
+        extent=extent,
+        interpolation="nearest",
+        cmap="inferno",
+        aspect="auto"
+    )
 
     ax.set_title(title)
     ax.set_xlabel(xlabel)

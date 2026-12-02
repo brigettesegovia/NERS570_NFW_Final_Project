@@ -17,45 +17,54 @@ namespace NBody
     // constructors
 
     /**
-     * @brief Constructs a uniform cubic mesh.
+     * @brief Constructs a mesh with specified dimensions and physical box size
      *
-     * Initializes the mesh resolution, physical box size,
-     * and spacing between mesh points.
+     * Initializes the number of mesh points along each dimension, calculates
+     * the mesh spacing, and stores the physical coordinates of each mesh point.
      *
-     * @param N: Number of mesh points per dimension
-     * @param boxSize: Physical length of the box (L)
+     * @param nx: Number of mesh points along the x dimension
+     * @param ny: Number of mesh points along the y dimension
+     * @param nz: Number of mesh points along the z dimension
+     * @param boxSize: Physical length of the cubic mesh
      */
-    Mesh::Mesh(const size_t N, const double boxSize)
+    Mesh::Mesh(const size_t nx, const size_t ny, const size_t nz, const double boxSize):
+        _nx(nx), _ny(ny), _nz(nz), _boxSize(boxSize)
     {
-        // Check that mesh dimensions are valid
-        if (N < 2 || !isfinite(boxSize) || boxSize <= 0.0)
+        // Check mesh dimensions and box size
+        if (nx < 2 || ny < 2 || nz < 2 ||
+            !isfinite(boxSize) || boxSize <= 0.0)
         {
             throw invalid_argument("Invalid mesh dimensions.");
         }
 
-        _N = N;
-        _boxSize = boxSize;
+        // Calculate mesh spacing
+        _dx = boxSize / static_cast<double>(nx - 1);
+        _dy = boxSize / static_cast<double>(ny - 1);
+        _dz = boxSize / static_cast<double>(nz - 1);
 
-        // Include both endpoints: 0 and L
-        _dx = boxSize / static_cast<double>(N - 1);
+        // Allocate coordinate arrays
+        _x.resize(nx);
+        _y.resize(ny);
+        _z.resize(nz);
+
+        // Calculate x coordinates
+        for (size_t i = 0; i < nx; ++i)
+        {
+            _x[i] = static_cast<double>(i) * _dx;
+        }
+
+        // Calculate y coordinates
+        for (size_t j = 0; j < ny; ++j)
+        {
+            _y[j] = static_cast<double>(j) * _dy;
+        }
+
+        // Calculate z coordinates
+        for (size_t k = 0; k < nz; ++k)
+        {
+            _z[k] = static_cast<double>(k) * _dz;
+        }
     }
-
-    /**
-     * @brief Default constructor for Mesh
-     *
-     * Initializes a mesh object with a given number of cells along each dimension
-     * and a given cell size in each dimension.
-     *
-     * @param nx: (size_t) Number of cells in x dimension
-     * @param ny: (size_t) Number of cells in y dimension
-     * @param nx: (size_t) Number of cells in z dimension
-     * @param dx: (double) Size (length) of a cell along x dimension *in kpc*
-     * @param dy: (double) Size (length) of a cell along y dimension *in kpc*
-     * @param dz: (double) Size (length) of a cell along z dimension *in kpc*
-     */
-    Mesh::Mesh(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz):
-    _nx(nx), _ny(ny), _nz(nz), _dx(dx), _dy(dy), _dz(dz)
-    {}
 
     /**
      * @brief Copy constructor for Mesh

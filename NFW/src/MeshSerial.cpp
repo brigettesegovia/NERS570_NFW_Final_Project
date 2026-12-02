@@ -21,13 +21,15 @@ namespace NBody
      * Initializes the mesh geometry through the base Mesh constructor
      * and allocates storage for the density and potential fields.
      *
-     * @param N: Number of mesh points per dimension
+     * @param nx: Number of mesh points in the x direction
+     * @param ny: Number of mesh points in the y direction
+     * @param nz: Number of mesh points in the z direction
      * @param boxSize: Physical length of the box (L)
      */
-    MeshSerial::MeshSerial(const size_t N, const double boxSize):
-        Mesh(N, boxSize),
-        _potential(N * N * N, 0.0),
-        _density(N * N * N, 0.0)
+    MeshSerial::MeshSerial(const size_t nx, const size_t ny, const size_t nz, const double boxSize):
+        Mesh(nx, ny, nz, boxSize),
+        _potential(nx * ny * nz, 0.0),
+        _density(nx * ny * nz, 0.0)
     {
     }
 
@@ -121,23 +123,22 @@ namespace NBody
     }
 
     /**
-     * @brief Calculate the density across the mesh
-     * 
-     * Calculates the density at each mesh cell based on particles contained in the mesh.
-     * 
-     * Currently a placeholder for the numerical implementation.
+     * @brief Calculates the density at each mesh point
+     *
+     * Deposits particle mass onto the mesh using Cloud-In-Cell (CIC)
+     * interpolation weights and divides by the corresponding mesh volume.
      */
     void MeshSerial::CalculateDensity()
     {
-        // Reset density field
+        // Reset density array
         fill(_density.begin(), _density.end(), 0.0);
 
-        // Loop over all particles in the mesh
-        for (const DMparticle& particle : _particles)
+        // Loop through all particles
+        for (DMparticle& particle : _particles)
         {
-            // Find the mesh points and CIC weights associated with particle
+            // Calculate CIC mesh contributions
             const vector<MeshContribution> contributions =
-                particle.MeshPointAssignment(_dx, _N);
+                particle.MeshPointAssignment(_dx, _dy, _dz, _nx, _ny, _nz);
 
             // Deposit particle mass onto neighboring mesh points
             for (const MeshContribution& contribution : contributions)
@@ -146,24 +147,25 @@ namespace NBody
                 const size_t j = contribution.j;
                 const size_t k = contribution.k;
 
-                // Convert 3D indices into a 1D index
-                const size_t index = i * _N * _N + j * _N + k;
+                // Convert 3D mesh indices into 1D array index
+                const size_t index = i * _ny * _nz + j * _nz + k;
 
-                // Count how many dimensions are at a boundary
+                // Count how many dimensions are at a mesh boundary
                 size_t boundaryCount = 0;
 
-                if (i == 0 || i == _N - 1) ++boundaryCount;
-                if (j == 0 || j == _N - 1) ++boundaryCount;
-                if (k == 0 || k == _N - 1) ++boundaryCount;
+                if (i == 0 || i == _nx - 1) ++boundaryCount;
+                if (j == 0 || j == _ny - 1) ++boundaryCount;
+                if (k == 0 || k == _nz - 1) ++boundaryCount;
 
-                // Calculate the effective volume associated with this point
+                // Calculate effective mesh volume
                 const double cellVolume =
-                    (_dx * _dx * _dx) /
+                    (_dx * _dy * _dz) /
                     static_cast<double>(1 << boundaryCount);
 
-                // Deposit mass weighted by the CIC interpolation weight
+                // Add particle density contribution
                 _density[index] +=
-                    particle.getMass() * contribution.weight / cellVolume;
+                4.0 * PI * G_GRAV *
+                particle.getMass() * contribution.weight / cellVolume;
             }
         }
     }
