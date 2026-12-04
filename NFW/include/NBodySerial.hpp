@@ -17,6 +17,8 @@
 #include <sstream>
 #include <algorithm>
 #include <utility>
+#include <omp.h>
+#include <chrono>
 
 using namespace std;
 
@@ -670,7 +672,8 @@ namespace NBody
         const vector<double>& P = this->_potential;
         array<size_t, 3> cell;
         array<double, 3> frac;
-
+        // Parallelize for loop for calculating acceleration on each particle
+        #pragma omp parallel for private(cell, frac) schedule(static)
         for (size_t p = 0; p < particles.size(); p++)
         {
             const vector<double> pv = particles[p].getPos();
@@ -796,6 +799,8 @@ namespace NBody
     inline void LeapfrogSerial::Kick(const double dt)
     {
         assert(this->_accCurrent);
+
+        #pragma omp parallel for schedule(static)
         for (size_t p = 0; p < this->_particles.size(); p++)
         {
             const vector<double> v = this->_particles[p].getVel();
@@ -812,8 +817,10 @@ namespace NBody
      */
     inline void LeapfrogSerial::Drift(const double dt)
     {
-        for (DMparticle& p : this->_particles)
+        #pragma omp parallel for schedule(static)
+        for (size_t i = 0; i < this->_particles.size(); i++)
         {
+            DMparticle& p = this->_particles[i];
             const vector<double> x = p.getPos();
             const vector<double> v = p.getVel();
             p.setPos(x[0] + v[0]*dt, x[1] + v[1]*dt, x[2] + v[2]*dt);
@@ -853,8 +860,9 @@ namespace NBody
     inline void LeapfrogSerial::Run(const double tEnd, const size_t outputEvery, const string& snapshotPrefix,
                                     const double densityTol, ostream& logStream)
     {
-        if (!this->_E0set) { this->_E0 = this->TotalEnergy(); this->_E0set = true; }
+        const auto startTime = std::chrono::high_resolution_clock::now();
 
+        if (!this->_E0set) { this->_E0 = this->TotalEnergy(); this->_E0set = true; }
         vector<double> oldProfile;
         if (densityTol > 0)
         {
@@ -918,6 +926,20 @@ namespace NBody
         }
 
         if (!printedLast) { this->PrintDiagnostics(logStream); }
+        
+        const auto endTime = std::chrono::high_resolution_clock::now();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
+
+        const auto hours = elapsed.count() / 3600;
+        const auto minutes = (elapsed.count() % 3600) / 60;
+        const auto seconds = elapsed.count() % 60;
+
+        std::cout << "Simulation completed in "
+                << std::setfill('0')
+                << std::setw(2) << hours << ":"
+                << std::setw(2) << minutes << ":"
+                << std::setw(2) << seconds
+                << std::endl;
     }
 
     /**
