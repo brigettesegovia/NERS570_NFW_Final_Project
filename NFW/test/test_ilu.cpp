@@ -1,4 +1,3 @@
-
 #include "Matrix.hpp"
 #include "ILU.hpp"
 
@@ -79,14 +78,12 @@ int main()
 
     cout << endl;
 
-    // Check solution
-
-    // vector<double> expected = {0.5, 1.0, 1.0};
+    // Check solution against expected values
 
     vector<double> expected = {
-    13.0 / 28.0,
-    6.0 / 7.0,
-    27.0 / 28.0
+        13.0 / 28.0,
+        6.0 / 7.0,
+        27.0 / 28.0
     };
 
     double tolerance = 1e-10;
@@ -95,6 +92,25 @@ int main()
     {
         assert(abs(x[i] - expected[i]) < tolerance);
     }
+
+    // Check residual: ||b - Ax||
+
+    vector<double> Ax = A.MatVec(x);
+
+    double residual = 0.0;
+
+    for (size_t i = 0; i < 3; i++)
+    {
+        residual += pow(b[i] - Ax[i], 2);
+    }
+
+    residual = sqrt(residual);
+
+    cout << "\nResidual: " << residual << endl;
+
+    assert(residual < tolerance);
+
+    // Test successful
 
     cout << "\nILU test passed!" << endl;
 

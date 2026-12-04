@@ -2,9 +2,9 @@
 
 #include <vector>
 #include <map>
-#include <cassert>
 #include <stdexcept>
 #include <cmath>
+#include <cstddef>
 
 using namespace std;
 
@@ -19,10 +19,7 @@ namespace NBody
      *
      * @param A: input square matrix in CSR format
      */
-    ILU::ILU(const Matrix& A)
-        : _L(A.GetNrows(), A.GetNcols()),
-          _U(A.GetNrows(), A.GetNcols()),
-          _n(A.GetNrows())
+    ILU::ILU(const Matrix& A): _L(A.GetNrows(), A.GetNcols()), _U(A.GetNrows(), A.GetNcols()), _n(A.GetNrows())
     {
         // Make sure the matrix is square
         if (A.GetNrows() != A.GetNcols())
@@ -35,6 +32,7 @@ namespace NBody
         vector<map<size_t, double>> rows(_n);
 
         // Copy the original matrix into temporary storage
+        // The input matrix must already be assembled in CSR format
         for (size_t i = 0; i < _n; i++)
         {
             for (const auto& [j, val] : A.GetRowEntries(i))
@@ -44,10 +42,15 @@ namespace NBody
         }
 
         // ILU(0) FACTORIZATION
+        // Perform incomplete LU factorization while preserving
+        // the original sparsity pattern.
 
+        // Loop through every row of the matrix.
         for (size_t i = 0; i < _n; i++)
         {
             // Process entries below the diagonal
+            // These entries are used to calculate the
+            // corresponding lower triangular factors L(i,j).
             for (auto it = rows[i].begin();
                  it != rows[i].end() && it->first < i;
                  ++it)
@@ -58,9 +61,10 @@ namespace NBody
                 auto pivot_it = rows[j].find(j);
 
                 if (pivot_it == rows[j].end() ||
-                    pivot_it->second == 0.0)
+                    abs(pivot_it->second) < 1e-14)
                 {
-                    throw runtime_error("Zero or missing pivot in ILU.");
+                    throw runtime_error(
+                        "Zero or near-zero pivot in ILU.");
                 }
 
                 double pivot = pivot_it->second;
@@ -91,6 +95,8 @@ namespace NBody
         }
 
         // EXTRACT L AND U INTO CSR MATRICES
+        // After factorization, the temporary row storage
+        // contains both triangular factors.
 
         for (size_t i = 0; i < _n; i++)
         {
@@ -113,6 +119,8 @@ namespace NBody
         }
 
         // Assemble both matrices into CSR format
+        // L and U are now ready to be used by the
+        // forward and backward substitution functions.
         _L.Assemble();
         _U.Assemble();
     }
@@ -131,7 +139,11 @@ namespace NBody
     vector<double> ILU::ForwardSolve(
         const vector<double>& rhs) const
     {
-        assert(rhs.size() == _n);
+        if (rhs.size() != _n)
+        {
+            throw invalid_argument(
+                "ForwardSolve: RHS vector has incorrect size.");
+        }
 
         vector<double> z(_n, 0.0);
 
@@ -159,41 +171,45 @@ namespace NBody
     /**
      * @brief Backward substitution
      *
-     * Solves Uy = z
+     * Solves Uy = rhs
      *
-     * @param rhs: right-hand-side vector z
+     * @param rhs: right-hand-side vector
      * @return solution vector y
      */
     vector<double> ILU::BackwardSolve(
         const vector<double>& rhs) const
     {
-        assert(rhs.size() == _n);
+        if (rhs.size() != _n)
+        {
+            throw invalid_argument(
+                "BackwardSolve: RHS vector has incorrect size.");
+        }
 
         vector<double> y(_n, 0.0);
 
         // Iterate backwards
-        for (int i = static_cast<int>(_n) - 1; i >= 0; i--)
+        for (size_t i = _n; i-- > 0;)
         {
             double sum = rhs[i];
             double diagonal = 0.0;
 
             // Iterate through the upper triangular row
-            for (const auto& [j, val] :
-                 _U.GetRowEntries(static_cast<size_t>(i)))
+            for (const auto& [j, val] : _U.GetRowEntries(i))
             {
-                if (j > static_cast<size_t>(i))
+                if (j > i)
                 {
                     sum -= val * y[j];
                 }
-                else if (j == static_cast<size_t>(i))
+                else if (j == i)
                 {
                     diagonal = val;
                 }
             }
 
-            if (diagonal == 0.0)
+            if (abs(diagonal) < 1e-14)
             {
-                throw runtime_error("Zero diagonal in ILU upper factor.");
+                throw runtime_error(
+                    "Zero or near-zero diagonal in ILU upper factor.");
             }
 
             y[i] = sum / diagonal;
