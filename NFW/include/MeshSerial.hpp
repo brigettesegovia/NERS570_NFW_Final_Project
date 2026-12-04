@@ -15,46 +15,37 @@ namespace NBody
         private:
             // mesh attributes
             vector<double> _potential;
-            vector<double> _density; // NOTE: fold 4piG into density inherently?
-            // size of mesh along x, y, and z directions
-            // in number of mesh cells
-            size_t _nx;
-            size_t _ny;
-            size_t _nz;
-            // size of mesh cells along each dimension
-            double _dx;
-            double _dy;
-            double _dz;
-            // value of G set to 1 for now, will update with actual units later once everything is working.
-            double _G = 1;
+            vector<double> _density; 
             // for GMRES - 7 point stencil matrix 
             // with 0 boundary conditions for Laplacian
-            // NOTE TO SELF: ADD X,Y,Z SIZE 
-            // OF GRID TO MESH CLASS
-            Matrix _stencil{1,1}; // NOTE: RENAME TO _stencil_laplace FOR CLARITY
+            Matrix _stencil_laplacian{1,1}; // NOTE: RENAME TO _stencil_laplace FOR CLARITY
             // for particle dynamics - 5 point stencil matrices
             // for getting first partial derivative in each direction
             // and thus constructing gradient
             Matrix _stencil_grad_x{1,1};
             Matrix _stencil_grad_y{1,1};
             Matrix _stencil_grad_z{1,1};
-            // function to create stencil
-            Matrix _ConstructStencils();
-            // NOTE: WILL HAVE TO REWRITE A BUNCH OF STUFF
-            // TO USE ARRAYS INSTEAD OF VECTORS OF VECTORS
-            // FUCK
-            double _residual = 0.0; // NOTE: REWORK GMRES TO HAVE RESIDUAL BE CLASS ATTRIBUTE
-            // for use in leapfrog integration
+            // residual of final potential, both approximated by GMRES
+            double _residual = 0.0; 
+            // attributes for use in leapfrog integration
+            // current time
             double _time = 0.0;
+            // current timestep
             size_t _step = 0;
-            double _total_potential_energy = 0.0;
-            double _total_kinetic_energy = 0.0;
+            // current total gravitational potential energy
+            double _Wtot = 0.0;
+            // current total kinetic energy
+            double _Ktot = 0.0;
+            // total particle mass
+            double _Mtot = 0.0;
+            // total energy at start of run
+            double _Etot_0 = 0.0; 
+
+            // method to construct the stencil matrices
+            void _ConstructStencils();
 
         public:
             // Constructors
-            MeshSerial() = default;
-            // ADD CONSTRUCTOR WHERE GIVE IT SIM DIMENSIONS?
-            // MODIFY LATER
             MeshSerial(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz);
 
             // Copy and move constructors
@@ -72,24 +63,28 @@ namespace NBody
 
             // Methods
 
-            void CalculatePotential(const size_t restart, const size_t maxiter, const double tol); //override;
-            void CalculateDensity() override;
-            void UpdateParticlePositions(const double dt);
-            void UpdateParticleVelocities(const double dt);
-            void InitializeParticles() override;
-            size_t Calc1DIndex(const size_t i, const size_t j, const size_t k);
-            // needed for GMRES 
-            tuple<vector<double>, double> GMRES(const vector<double> x0, const size_t m, const double tol); // return only result vector for now
-            tuple<vector<double>, double> LeastSquares(vector<vector<double>> H, const double beta);
-            NBody::Matrix ConstructGivens(vector<double> v, size_t i, size_t j);
-            // needed for leapfrog integration
-            void LeapfrogStep(const double dt, size_t restart, size_t maxiter_pot, double tol);
-            void LeapfrogIntegrate(const double dt, const double tmax, const size_t ndt_save, const size_t ndt_track, 
-                                   size_t restart, size_t maxiter_pot, double tol);
-            void UpdateTotalKineticEnergy();
-            void UpdateParticleAccelerations();
-            void SaveProgress();
-            void TrackProgress();
+            void                          CalculatePotential(const size_t restart, const size_t maxiter, const double tol);
+            void                          CalculateDensity() override;
+            void                          UpdateParticlePositions(const double dt);
+            void                          UpdateParticleVelocities(const double dt);
+            void                          InitializeParticles() override;
+            size_t                        Calc1DIndex(const size_t i, const size_t j, const size_t k);
+            vector<size_t>                Calc3DIndex(const size_t q);
+            // GMRES methods
+            tuple<vector<double>, double> GMRES(const vector<double>& x0, const size_t m, const double tol);
+            tuple<vector<double>, double> LeastSquares(const vector<vector<double>>& H, const double beta);
+            NBody::Matrix                 ConstructGivens(const vector<double>& v, const size_t i, const size_t k);
+            // Leapfrog integration methods
+            void                          LeapfrogStep(const double dt, size_t restart, size_t maxiter_pot, double tol);
+            void                          LeapfrogIntegrate(const double dt, const double tmax, const size_t ndt_save, const size_t ndt_track, 
+                                                            size_t restart, size_t maxiter_pot, double tol, 
+                                                            const string& snap_prefix="NFWsim_serial", ostream& out=cout);
+            void                          UpdateTotalKineticEnergy();
+            void                          UpdateParticleAccelerations();
+            double                        CalcTotalAngularMomentum();
+            void                          SaveSnapshot(const string& snap_prefix, const size_t snap_count);
+            void                          TrackProgress(ostream& out, const size_t res_prec);
+            double                        PointMassPotential(const size_t p_idx, double* mtot_mesh, vector<double>* com_mesh);
 
     };
 }

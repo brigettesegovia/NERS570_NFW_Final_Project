@@ -34,29 +34,10 @@ namespace NBody
      * Also constructs the 7-point stencil `Matrix` for computing the Laplacian
      */
     MeshSerial::MeshSerial(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz):
-    _nx(nx), _ny(ny), _nz(nz), _dx(dx), _dy(dy), _dz(dz)
+    Mesh(nx, ny, nz, dx, dy, dz)
     {
-        // construct 7-point stencil
-        this->_stencil = _ConstructStencils();
-        // initialize density as "point mass" (>0 in center cell, 0 everywhere else)
-        // THIS IS FOR TESTING ONLY! REMOVE LATER!
-        _density.resize(this->_nx*this->_ny*this->_nz, 0.0);
-        size_t even_x = this->_nx%2; size_t even_y = this->_ny%2; size_t even_z = this->_nz%2;
-        vector<size_t> cx(even_x+1,0); vector<size_t> cy(even_y+1,0); vector<size_t> cz(even_z+1,0);
-        cx[0] = this->_nx / 2; if (even_x) cx[1] = cx[0] + 1;
-        cy[0] = this->_ny / 2; if (even_y) cy[1] = cy[0] + 1;
-        cz[0] = this->_nz / 2; if (even_z) cz[1] = cz[0] + 1;
-        double mtot = 1.0;
-        double dens_div = double(cx.size() * cy.size() * cz.size());
-        for (size_t i=0; i<cx.size(); i++)
-        {
-            for (size_t j=0; j<cy.size(); j++)
-            {
-                for (size_t k=0; k<cz.size(); k++) _density[Calc1DIndex(cx[i],cy[j],cz[k])] = mtot/dens_div;
-            }
-        }
-
-
+        // construct Laplacian and gradient stencils
+        _ConstructStencils();
     }
 
     /**
@@ -129,17 +110,29 @@ namespace NBody
 
     /**
      * @brief Constructs a 7-point stencil for computing the Laplacian 
-     * of the potential. This is a private method meant to be used internally
+     * of the potential and the 5-point stencils for each component of
+     * the gradient of the potential. 
+     * NOTE: These have Dirichlet (0) boundary conditions for both the
+     * potential and its gradient.
+     * This is a private method meant to be used internally
      * when the serial `Mesh` is initialized.
      */
-    Matrix MeshSerial::_ConstructStencils()
+    void MeshSerial::_ConstructStencils()
     {
-        // initialize stencil
+        // initialize Laplacian and gradient stencils
+        // NOTE: these are constructed with Dirichlet (0) boundary conditions in mind
         size_t stencil_size = this->_nx * this->_ny * this->_nz;
-        Matrix stencil_temp (stencil_size, stencil_size);
+        this->_stencil_laplacian = Matrix (stencil_size, stencil_size);
+        this->_stencil_grad_x = Matrix (stencil_size, stencil_size);
+        this->_stencil_grad_y = Matrix (stencil_size, stencil_size);
+        this->_stencil_grad_z = Matrix (stencil_size, stencil_size);
         // calculate 1/(dx*dy*dz) (i.e. 1/volume of one cell) factor
         // needed to calculate Laplacian
         double inv_cell_vol = 1.0 / (this->_dx*this->_dy*this->_dz);
+        // calculate 1/(12*di) for each dimension i for gradient
+        double inv_12dx = 1.0 / (12.0*this->_dx);
+        double inv_12dy = 1.0 / (12.0*this->_dy);
+        double inv_12dz = 1.0 / (12.0*this->_dz);
 
         // loop through every i,j,k position in mesh
         for (size_t i=0; i<this->_nx; i++)
@@ -149,25 +142,49 @@ namespace NBody
                 for (size_t k=0; k<this->_nz; k++)
                 {
                     // convert from 3D to 1D index
-                    size_t m = MeshSerial::Calc1DIndex(i, j, k);
+                    size_t m = Calc1DIndex(i, j, k);
+
+                    // Laplacian first - 7 point stencil
                     // set diagonal 
                     // (subtract -6 times the value of potential at i,j,k)
-                    stencil_temp.SetValue(m, m, -6.0*inv_cell_vol);
+                    this->_stencil_laplacian.SetValue(m, m, -6.0*inv_cell_vol);
                     // set various off-diagonals 
                     // (add the values of the potential at +/-1 of i,j,k in all 3 dimensions)
                     // have to account for phi=0 boundary conditions
-                    if (i<this->_nx-1) stencil_temp.SetValue(m, MeshSerial::Calc1DIndex(i+1,j,k), inv_cell_vol);
-                    if (i>0)           stencil_temp.SetValue(m, MeshSerial::Calc1DIndex(i-1,j,k), inv_cell_vol);
-                    if (j<this->_ny-1) stencil_temp.SetValue(m, MeshSerial::Calc1DIndex(i,j+1,k), inv_cell_vol);
-                    if (j>0)           stencil_temp.SetValue(m, MeshSerial::Calc1DIndex(i,j-1,k), inv_cell_vol);
-                    if (k<this->_nz-1) stencil_temp.SetValue(m, MeshSerial::Calc1DIndex(i,j,k+1), inv_cell_vol);
-                    if (k>0)           stencil_temp.SetValue(m, MeshSerial::Calc1DIndex(i,j,k-1), inv_cell_vol);
+                    if (i<this->_nx-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i+1,j,k), inv_cell_vol);
+                    if (i>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i-1,j,k), inv_cell_vol);
+                    if (j<this->_ny-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j+1,k), inv_cell_vol);
+                    if (j>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j-1,k), inv_cell_vol);
+                    if (k<this->_nz-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j,k+1), inv_cell_vol);
+                    if (k>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j,k-1), inv_cell_vol);
+
+                    // now for the gradients (5-point stencils) - only have off-diagonals!
+                    // x
+                    if (i<this->_nx-2) this->_stencil_grad_x.SetValue(m, Calc1DIndex(i+2,j,k), -1.0*inv_12dx);
+                    if (i<this->_nx-1) this->_stencil_grad_x.SetValue(m, Calc1DIndex(i+1,j,k),  8.0*inv_12dx);
+                    if (i>1)           this->_stencil_grad_x.SetValue(m, Calc1DIndex(i-2,j,k),      inv_12dx);
+                    if (i>0)           this->_stencil_grad_x.SetValue(m, Calc1DIndex(i-1,j,k), -8.0*inv_12dx);
+
+                    // y
+                    if (j<this->_ny-2) this->_stencil_grad_y.SetValue(m, Calc1DIndex(i,j+2,k), -1.0*inv_12dy);
+                    if (j<this->_ny-1) this->_stencil_grad_y.SetValue(m, Calc1DIndex(i,j+1,k),  8.0*inv_12dy);
+                    if (j>1)           this->_stencil_grad_y.SetValue(m, Calc1DIndex(i,j-2,k),      inv_12dy);
+                    if (j>0)           this->_stencil_grad_y.SetValue(m, Calc1DIndex(i,j-1,k), -8.0*inv_12dy);
+
+                    // z
+                    if (k<this->_nz-2) this->_stencil_grad_z.SetValue(m, Calc1DIndex(i,j,k+2), -1.0*inv_12dz);
+                    if (k<this->_nz-1) this->_stencil_grad_z.SetValue(m, Calc1DIndex(i,j,k+1),  8.0*inv_12dz);
+                    if (k>1)           this->_stencil_grad_z.SetValue(m, Calc1DIndex(i,j,k-2),      inv_12dz);
+                    if (k>0)           this->_stencil_grad_z.SetValue(m, Calc1DIndex(i,j,k-1), -8.0*inv_12dz);
+
                 }
             }
         }
-        // finally assemble and return stencil
-        stencil_temp.Assemble();
-        return stencil_temp;
+        // finally assemble stencils
+        this->_stencil_laplacian.Assemble();
+        this->_stencil_grad_x.Assemble();
+        this->_stencil_grad_y.Assemble();
+        this->_stencil_grad_z.Assemble();
     }
 
     /**
@@ -181,11 +198,11 @@ namespace NBody
      * 
      * @returns (Matrix) the transpose of the Givens rotation matrix
      */
-    NBody::Matrix MeshSerial::ConstructGivens(vector<double> col, size_t i, size_t k)
+    NBody::Matrix MeshSerial::ConstructGivens(const vector<double>& col, const size_t i, const size_t k)
     {
         // the (transpose of the) Givens rotation matrix is EXTREMELY sparse so this warrants a CSR Matrix
         // at least it will be sparse for any reasonably large n
-        NBody::Matrix GT(col.size(), col.size());
+        Matrix GT(col.size(), col.size());
 
         // calculate c & s coefficicents used to zero out j-th element of column (v vector) 
         // with i-th element of column 
@@ -223,9 +240,8 @@ namespace NBody
      * @returns (tuple<vector<double>, double>) a tuple containing the least squares 
      *          solution vector ym and the 2-norm of its residual
      */
-    tuple<vector<double>, double> MeshSerial::LeastSquares(vector<vector<double>> H, const double beta)
+    tuple<vector<double>, double> MeshSerial::LeastSquares(const vector<vector<double>>& H, const double beta)
     {
-        cout << "doing least squares now...\n" << endl;
         size_t m = H[0].size();
         vector<double> ym(m, 0.0);
         // solving H*ym = beta*e1 with least squares 
@@ -234,14 +250,13 @@ namespace NBody
         // although we actually need transpose of Q
         // H = (m+1)x(m) -> G = (m+1)x(m+1) -> R = (m+1)x(m), Q = (m+1)x(m+1)
         // most efficient way to do this is probably just to do first iteration of loop
-        // otherwise would have to initialize QT as an identity matrix which probably takes way too much time
+        // otherwise would have to initialize QT as an identity matrix 
+        // which probably takes way too much time
         
         // since H is an upper Hessenberg matrix, we only need
         // to zero out the one non-zero subdiagonal
 
         // get transpose of Givens matrix
-        // v = H[:,j]
-        // cout << "j=0\n" << endl;
         vector<double> v(m+1);
         for (size_t t=0; t<v.size(); t++) v[t] = H[t][0];
         Matrix GT = ConstructGivens(v, 0, 1);
@@ -250,83 +265,21 @@ namespace NBody
         vector<vector<double>> R = GT.MatMul(H);
         // Q = G1*G2*...*Gn -> QT = GTn*GTn-1*...*GT1
         Matrix QT = GT;
-        // cout << QT.GetState() << "\n";
-
-        // if (m==2)
-        // {
-        //     cout << "R=\n";
-        //     for (size_t i=0; i<m+1; i++)
-        //     {
-        //         for (size_t j=0; j<m; j++) cout << R[i][j] << ' ';
-        //         cout << "\n";
-        //     }
-        //     cout << "Q=\n";
-        //     for (size_t i=0; i<m+1; i++)
-        //     {
-        //         for (size_t j=0; j<m+1; j++) cout << QT.GetValue(j,i) << ' ';
-        //         cout << "\n";
-        //     }
-        // }
-
+    
         // do remainder of loop
         for (size_t j=1; j<m; j++)
         {
-            // cout << "j=" << j << "\n";
             // get transpose of Givens matrix
             for (size_t t=0; t<v.size(); t++) v[t] = R[t][j];
             Matrix GT = ConstructGivens(v, j, j+1);
-            // cout << "givens constructed\n" << endl;
-            // if (m==2)
-            // {
-            //     cout << "GT=\n";
-            //     for (size_t i=0; i<m+1; i++)
-            //     {
-            //         for (size_t j=0; j<m+1; j++) cout << GT.GetValue(i,j) << ' ';
-            //         cout << "\n";
-            //     }
-            // }
 
             // R = GTn*GTn-1*...GT1*H
             R = GT.MatMul(R);
-            //cout << "R made\n" << endl;
             // Q = G1*G2*...*Gn -> QT = GTn*GTn-1*...*GT1
             // note: QT is a CSR Matrix because it's the product
             // of a bunch of CSR Matrices
-            // cout << "fart\n"; 
             QT = GT.MatMul(QT);
-            //cout << "QT made\n" << endl;
         }
-        // if (m==2)
-        // {
-        //     cout << "R=\n";
-        //     for (size_t i=0; i<m+1; i++)
-        //     {
-        //         for (size_t j=0; j<m; j++) cout << R[i][j] << ' ';
-        //         cout << "\n";
-        //     }
-        //     cout << "Q=\n";
-        //     for (size_t i=0; i<m+1; i++)
-        //     {
-        //         for (size_t j=0; j<m+1; j++) cout << QT.GetValue(j,i) << ' ';
-        //         cout << "\n";
-        //     }
-        // }
-        
-        // TESTING ONLY: verify that QR = H
-        // REMOVE LATER!!!!
-        // cout << "testing H = QR\n" << endl;
-        // for (size_t i=0; i<m+1; i++)
-        // {
-        //     for (size_t j=0; j<m; j++)
-        //     {
-        //         // cout << "(i,j)=(" << i << "," << j << ") ";
-        //         double hij_calc = 0.0;
-        //         for (size_t k=0; k<m+1; k++) hij_calc += QT.GetValue(k,i)*R[k][j];
-        //         // cout << "hij_calc=" << hij_calc << " ";
-        //         // cout << "H[i][j]=" << H[i][j] << "\n";
-        //         assert(abs(hij_calc-H[i][j])<1e-3);
-        //     }
-        // }
 
         //now have R * ym = Q^-1 * beta*e1 = Q^T * beta*e1
         // solve Q * z = beta*e1 -> compute z = Q^T * beta * e1
@@ -346,7 +299,6 @@ namespace NBody
         for (int i=m-1; i>=0; i--)
         {
             // sum over all components "beneath" current ym[i]
-            // cout << "i=" << i << "\n";
             double back_sum = 0.0;
             for (int j=i+1; j<m; j++) back_sum += R[i][j]*ym[j];
             // calculate ym[i]
@@ -387,13 +339,13 @@ namespace NBody
      * @returns (tuple<vector<double>, double>) the final potential for this iteration and the 
      *          residual of the least squares solution `ym` used to compute the potential
      */
-    tuple<vector<double>, double> MeshSerial::GMRES(const vector<double> phi0, const size_t m, const double tol)
+    tuple<vector<double>, double> MeshSerial::GMRES(const vector<double>& phi0, const size_t m, const double tol)
     {
-        // NOTE: ADD IN 4*PI*G???
+        // NOTE: FOR SOME OF THESE, CHANGE FUNC INPUTS TO PASS BY REFERENCE
         // calculate initial residual
         double mesh_size = this->_nx * this->_ny * this->_nz;
         vector<double> r0(mesh_size, 0.0);
-        vector<double> Ax = this->_stencil.MatVec(phi0);
+        vector<double> Ax = this->_stencil_laplacian.MatVec(phi0);
         for (size_t t=0; t<mesh_size; t++) r0[t] = this->_density[t] - Ax[t];
         // & 2-norm of residual (beta)
         double beta = 0.0;
@@ -412,13 +364,11 @@ namespace NBody
         // Arnoldi iteration until m
         for (size_t j=0; j<m; j++)
         {
-            // cout << "j=" << j << "\n" << endl;
-            vector<double> wj = this->_stencil.MatVec(V[j]);
+            vector<double> wj = this->_stencil_laplacian.MatVec(V[j]);
             
             // construct orthonormal basis with modified Gram-Schmidt
             for (size_t i=0; i<=j; i++)
             {
-                // cout << "i=" << i << "\n" << endl;
                 // dot product -> Hessenberg matrix element (i,j)
                 for (size_t t=0; t<wj.size(); t++) H[i][j] += wj[t]*V[i][t];
                 // update wj by subtracting hij*vi
@@ -453,17 +403,6 @@ namespace NBody
             for (size_t t=0; t<V[j+1].size(); t++) V[j+1][t] = wj[t]/H[j+1][j];
         }
 
-        // // check what H looks like:
-        // if (m<6)
-        // {
-        //     cout << "H=\n";
-        //     for (size_t i=0; i<m+1; i++)
-        //     {
-        //         for (size_t j=0; j<m; j++) cout << H[i][j] << ' ';
-        //         cout << '\n';
-        //     }
-        // }
-
         // if we didn't end early:
         // solve least squares for ym that minimizes the residual
         // get residual too while we're at it
@@ -476,7 +415,6 @@ namespace NBody
         for (size_t t=0; t<phim.size(); t++)
         {
             for (size_t n=0; n<m; n++) phim[t] += V[n][t]*ym[n];
-            //if (t%1000==0) cout << phim[t] << "\n" << endl; 
         }
         // return phim & residual
         return {phim, res};
@@ -498,15 +436,11 @@ namespace NBody
      */
     void MeshSerial::CalculatePotential(const size_t restart, const size_t maxiter, const double tol)
     {
-        cout << "Calculating gravitational potential...\n" << endl;
-
         // temporary vector to store potential
-        // TO DO:
-        // calc from something OTHER than size of potential vector
-        // in case it's not been calculated yet
-        // NOTE: would it be faster to use the previous timestep's potential as a starting guess?
-        // try!!!!
+        // NOTE: try using the previous timestep's potential as a starting guess?
         vector<double> potential_temp(this->_nx*this->_ny*this->_nx, 0.0);
+        // temporary variable to store current iteration's residual
+        double res = -1.0; // set to -1 so easy to tell if not being updated properly
         // whether to stop loop
         bool stop = false; 
         // iterate at most until we hit maxiter
@@ -526,7 +460,7 @@ namespace NBody
                 tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
                 // extract them from output tuple
                 potential_temp = get<vector<double>>(temptuple);
-                double res = get<double>(temptuple);
+                res = get<double>(temptuple);
 
                 cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << "\n" << endl;
                 cout << "residual = " << res << "\n" << endl;
@@ -538,18 +472,20 @@ namespace NBody
             }
 
         }
-        // set potential to potential_temp no matter what for now?
-        this->_potential = potential_temp;
-        // what do if failure to converge? ask steven...
-        // NOTE: ADD INDICATION OF TIME(STEP) IN FAILURE TO CONVERGE MESSAGE
+
+        // If we stopped because we hit the max number of iterations, 
+        // tell the user GMRES failed to converge and stop the program.
         if (iter >= maxiter)
         {
-            cout << "GMRES failed to converge within maximimum number of iterations (" << maxiter << ")!\n" << endl;
+            cerr << "MeshSerial::CalculatePotential: GMRES failed to converge within maximimum number of iterations (" << maxiter << ").\n" << endl;
+            exit(1);
         }
-        // else
-        // {
-        //     cout << "GMRES converged in " << iter-1 << " iterations!\n" << endl;
-        // }
+
+        // otherwise, we must've converged!
+        // save potential and residual
+        this->_potential = potential_temp;
+        this->_residual = res;
+        cout << "GMRES converged in " << iter-1 << " iterations!\n" << endl;
     }
 
     /**
@@ -565,30 +501,6 @@ namespace NBody
     }
 
     /**
-     * @brief Update the positions of particles contained in the mesh
-     * 
-     * Updates particle positions based on their velocities and the gravitational forces acting on them
-     * 
-     * Currently a placeholder for the numerical implementation
-     */
-    // void MeshSerial::UpdateParticlePositions()
-    // {
-    //     cout << "Updating particle positions..." << endl;
-    // }
-    
-    /** 
-     * @brief Update the velocities of particles contained in the mesh
-     * 
-     * Updates particle velocities based on the gravitational acceleration calculated from the mesh
-     * 
-     * Currently a placeholder for the numerical implementation
-     */
-    // void MeshSerial::UpdateParticleVelocities()
-    // {
-    //     cout << "Updating particle velocities..." << endl;
-    // }
-
-    /**
      * @brief Initialize particles within the mesh
      * 
      * Initializes the particles and associates them with their corresponding mesh cells.
@@ -600,9 +512,41 @@ namespace NBody
         cout << "Initializing particles in serial mesh..." << endl;
     }
 
-    size_t MeshSerial::Calc1DIndex(const size_t i, const size_t j, const size_t k)
+    /**
+     * @brief Calculates the flattened 1D index corresponding to a 
+     * set of 3D indices within the mesh.
+     * 
+     * @param i: (size_t) the x index
+     * @param j: (size_t) the y index
+     * @param k: (size_t) the z index
+     * 
+     * @returns: (size_t) the flattened 1D index
+     */
+    inline size_t MeshSerial::Calc1DIndex(const size_t i, const size_t j, const size_t k)
     {
         return (this->_nx)*(this->_nx)*i + (this->_ny)*j + k;
+    }
+
+    /**
+     * @brief Calculates the 3D mesh indices (i, j, k) corresponding to
+     * a flattened 1D index.
+     * 
+     * @param q: (size_t) the flattened 1D index
+     * 
+     * @returns: (vector<size_t>) a vector of the indices {i, j, k}
+     */
+    inline vector<size_t> MeshSerial::Calc3DIndex(const size_t q)
+    {
+        // vector containing 3D indices (i, j, k)
+        vector<size_t> idx_3d(3);
+        // i (x)
+        idx_3d[0] = q / (this->_nx)*(this->_nx);
+        // j (y)
+        idx_3d[1] = (q - idx_3d[0]*(this->_nx)*(this->_nx)) / this->_ny;
+        // k (z)
+        idx_3d[2] = (q - idx_3d[0]*(this->_nx)*(this->_nx) - idx_3d[1]*this->_ny);
+
+        return idx_3d;
     }
     
 }
