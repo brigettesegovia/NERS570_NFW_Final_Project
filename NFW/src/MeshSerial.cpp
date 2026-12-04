@@ -8,6 +8,7 @@
 #include <tuple>
 #include <algorithm>
 #include <random>
+#include <random>
 
 // NOTE FROM HANGA: I MAY HAVE TO REWRITE MY STUFF WITH PROPER ARRAYS
 // INSTEAD OF VECTORS OF VECTORS BECAUSE APPARENTLY THOSE ARE SLOW AF
@@ -582,10 +583,12 @@ namespace NBody
      * @brief Initialize particles within the mesh
      * 
      * Initializes the particle positions and velocities.
+     * 
+     * Same as in the MeshParallel implementation for now
      */
     void MeshSerial::InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05)
     {
-        cout << "Initializing particles in serial mesh...\n" << endl;
+        cout << "Initializing particles in serial mesh..." << endl;
         random_device rd;
         mt19937 gen(rd());
         uniform_real_distribution<double> uniform_dist(0.0, 1.0);
