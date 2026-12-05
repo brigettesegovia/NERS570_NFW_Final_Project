@@ -5,6 +5,7 @@
 
 #include "Mesh.hpp"
 #include "Matrix.hpp"
+#include "ILU.hpp"
 
 using namespace std;
 
@@ -40,6 +41,9 @@ namespace NBody
             double _Mtot = 0.0;
             // total energy at start of run
             double _Etot_0 = 0.0; 
+    
+            // ILU preconditioner
+            ILU _ilu{this->_stencil_laplacian};
 
             // method to construct the stencil matrices
             void _ConstructStencils();

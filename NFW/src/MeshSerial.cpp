@@ -38,6 +38,8 @@ namespace NBody
     {
         // construct Laplacian and gradient stencils
         _ConstructStencils();
+
+        this->_ilu = ILU(this->_stencil_laplacian);
     }
 
     /**
@@ -364,6 +366,7 @@ namespace NBody
         // Arnoldi iteration until m
         for (size_t j=0; j<m; j++)
         {
+            // change this to be (LU)^-1 * V[j] I guess
             vector<double> wj = this->_stencil_laplacian.MatVec(V[j]);
             
             // construct orthonormal basis with modified Gram-Schmidt
@@ -390,6 +393,7 @@ namespace NBody
                 double res = get<double>(restuple);
 
                 // get the resulting approximate solution phim
+                // change this v
                 vector<double> phim = phi0;
                 for (size_t t=0; t<phim.size(); t++)
                 {
@@ -411,6 +415,7 @@ namespace NBody
         double res = get<double>(restuple);
 
         // get the resulting approximate solution phim
+        // change this  to be x += LU * (V[n] * ym)
         vector<double> phim = phi0;
         for (size_t t=0; t<phim.size(); t++)
         {

@@ -55,6 +55,7 @@ namespace NBody
             [[nodiscard]] size_t          GetNnz()      const noexcept { return _nnz; }
             [[nodiscard]] const CoeffMap& GetCoeffMap() const noexcept { return _buildCoeff; }
             [[nodiscard]] double          GetValue(const size_t i, const size_t j) const noexcept;
+            vector<pair<size_t, double>> GetRowEntries(const size_t i) const;
 
             // setter
             void SetValue(const size_t i, const size_t j, double val);
