@@ -502,7 +502,43 @@ namespace NBody
      */
     void MeshSerial::CalculateDensity()
     {
-        cout << "Calculating mesh density..." << endl;
+        // Reset density field
+        fill(_density.begin(), _density.end(), 0.0);
+
+        // Loop over all particles in the mesh
+        for (const DMparticle& particle : _particles)
+        {
+            // Find the mesh points and CIC weights associated with particle
+            const vector<MeshContribution> contributions =
+                particle.MeshPointAssignment(_dx, _N);
+
+            // Deposit particle mass onto neighboring mesh points
+            for (const MeshContribution& contribution : contributions)
+            {
+                const size_t i = contribution.i;
+                const size_t j = contribution.j;
+                const size_t k = contribution.k;
+
+                // Convert 3D indices into a 1D index
+                const size_t index = i * _N * _N + j * _N + k;
+
+                // Count how many dimensions are at a boundary
+                size_t boundaryCount = 0;
+
+                if (i == 0 || i == _N - 1) ++boundaryCount;
+                if (j == 0 || j == _N - 1) ++boundaryCount;
+                if (k == 0 || k == _N - 1) ++boundaryCount;
+
+                // Calculate the effective volume associated with this point
+                const double cellVolume =
+                    (_dx * _dx * _dx) /
+                    static_cast<double>(1 << boundaryCount);
+
+                // Deposit mass weighted by the CIC interpolation weight
+                _density[index] +=
+                    particle.getMass() * contribution.weight / cellVolume;
+            }
+        }
     }
 
     /**
