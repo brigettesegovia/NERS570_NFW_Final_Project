@@ -191,7 +191,7 @@ namespace NBody
         if (!_initialized)
         {
             throw runtime_error(
-                "BackwardSolve: ILU preconditioner has not been initialized")
+                "BackwardSolve: ILU preconditioner has not been initialized");
         }
         
         if (rhs.size() != _n)
