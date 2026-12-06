@@ -30,9 +30,20 @@ namespace NBody
         Matrix _U;
 
         // Dimension of the original square matrix A (n x n).
-        size_t _n;
+        size_t _n = 0;
+
+        // Tracks whether the ILU factorization has been initialized.
+        bool _initialized = false;
 
     public:
+
+        /**
+         * @brief Default constructs an empty ILU preconditioner.
+         *
+         * Defers the incomplete LU factorization until an assembled
+         * matrix is available.
+         */
+        ILU() = default;
 
         /**
          * @brief Constructs the incomplete LU factorization of a matrix.

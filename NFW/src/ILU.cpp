@@ -123,6 +123,9 @@ namespace NBody
         // forward and backward substitution functions.
         _L.Assemble();
         _U.Assemble();
+
+        // Mark the ILU preconditioner as initialized.
+        _initialized = true;
     }
 
 
@@ -139,6 +142,12 @@ namespace NBody
     vector<double> ILU::ForwardSolve(
         const vector<double>& rhs) const
     {
+        if (!_initialized)
+        {
+            throw runtime_error(
+                "ForwardSolve: ILU preconditioner has not been initialized.");
+        }
+        
         if (rhs.size() != _n)
         {
             throw invalid_argument(
@@ -179,6 +188,12 @@ namespace NBody
     vector<double> ILU::BackwardSolve(
         const vector<double>& rhs) const
     {
+        if (!_initialized)
+        {
+            throw runtime_error(
+                "BackwardSolve: ILU preconditioner has not been initialized")
+        }
+        
         if (rhs.size() != _n)
         {
             throw invalid_argument(
@@ -230,6 +245,11 @@ namespace NBody
     vector<double> ILU::Apply(
         const vector<double>& rhs) const
     {
+        if (!_initialized)
+        {
+            throw runtime_error(
+                "Apply: ILU preconditioner has not been initialized.");
+        }
         // First solve Lz = rhs
         vector<double> z = ForwardSolve(rhs);
 
