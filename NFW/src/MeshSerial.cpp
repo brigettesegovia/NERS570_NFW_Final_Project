@@ -524,12 +524,24 @@ namespace NBody
         // Reset density field
         fill(_density.begin(), _density.end(), 0.0);
 
-        // Loop over all particles in the mesh
-        for (const DMparticle& particle : _particles)
+        // Clear previously recorded off-mesh particle indices
+        _offMeshParticles.clear();
+
+        // Loop over all particles using their indices
+        for (size_t p = 0; p < _particles.size(); ++p)
         {
             // Find the mesh points and CIC weights associated with particle
             const vector<MeshContribution> contributions =
-                particle.MeshPointAssignment(_dx, _dy, _dz, _nx, _ny, _nz);
+                _particles[p].MeshPointAssignment(
+                    _dx, _dy, _dz, _nx, _ny, _nz
+                );
+
+            // Check whether the particle made it onto the mesh
+            if (!_particles[p].IsInMesh())
+            {
+                _offMeshParticles.push_back(p);
+                continue;
+            }
 
             // Deposit particle mass onto neighboring mesh points
             for (const MeshContribution& contribution : contributions)
@@ -555,8 +567,8 @@ namespace NBody
 
                 // Add particle density contribution
                 _density[index] +=
-                4.0 * PI * G_GRAV *
-                particle.getMass() * contribution.weight / cellVolume;
+                    4.0 * PI * G_GRAV *
+                    _particles[p].getMass() * contribution.weight / cellVolume;
             }
         }
     }

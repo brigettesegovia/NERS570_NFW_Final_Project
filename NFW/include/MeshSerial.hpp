@@ -46,6 +46,9 @@ namespace NBody
             // ILU preconditioner
             ILU _ilu;
 
+            // Stores indices of partciles that are outside the mesh
+            vector<size_t> _offMeshParticles;
+
             // method to construct the stencil matrices
             void _ConstructStencils();
 
@@ -65,6 +68,9 @@ namespace NBody
             // Getters
             [[nodiscard]] const vector<double>& getPotential() const noexcept { return _potential; }
             [[nodiscard]] const vector<double>& getDensity() const noexcept { return _density; }
+            
+            // Returns indices of particles outside the mesh
+            const vector<size_t>& GetOffMeshParticles() const { return _offMeshParticles; }
 
             // Methods
 
