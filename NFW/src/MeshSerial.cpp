@@ -38,7 +38,8 @@ namespace NBody
     {
         // construct Laplacian and gradient stencils
         _ConstructStencils();
-
+        // compute the incomplete LU factorization of the Laplacian stencil
+        // to use as a preconditioner later
         this->_ilu = ILU(this->_stencil_laplacian);
     }
 
@@ -262,7 +263,6 @@ namespace NBody
         vector<double> v(m+1);
         for (size_t t=0; t<v.size(); t++) v[t] = H[t][0];
         Matrix GT = ConstructGivens(v, 0, 1);
-
         // R = product of all the GTs with H (R = GTn*GTn-1*...GT1*H)
         vector<vector<double>> R = GT.MatMul(H);
         // Q = G1*G2*...*Gn -> QT = GTn*GTn-1*...*GT1
@@ -366,8 +366,10 @@ namespace NBody
         // Arnoldi iteration until m
         for (size_t j=0; j<m; j++)
         {
-            // change this to be (LU)^-1 * V[j] I guess
-            vector<double> wj = this->_stencil_laplacian.MatVec(V[j]);
+            // applying the preconditioner here: instead of A*v_j
+            // have A * ((LU)^-1 * v_j)
+            vector<double> zj = this->_ilu.Apply(V[j]);
+            vector<double> wj = this->_stencil_laplacian.MatVec(zj);
             
             // construct orthonormal basis with modified Gram-Schmidt
             for (size_t i=0; i<=j; i++)
@@ -385,7 +387,7 @@ namespace NBody
             {
                 // Resize H to only have a size of (j+2)x(j+1)
                 H.resize(j+2);
-                for (vector<double> h: H) h.resize(j+1);
+                for (vector<double>& h: H) h.resize(j+1);
                 // solve least squares for ym that minimizes the residual
                 // get residual too while we're at it
                 tuple<vector<double>, double> restuple = LeastSquares(H, beta);
@@ -393,11 +395,20 @@ namespace NBody
                 double res = get<double>(restuple);
 
                 // get the resulting approximate solution phim
-                // change this v
+                // have to undo the preconditioner by adding (LU)^-1 * (V[:][t]*ym)
                 vector<double> phim = phi0;
+                vector<double> Vy(phim.size());
+                // calculate V[:][t]*ym
                 for (size_t t=0; t<phim.size(); t++)
                 {
-                    for (size_t n=0; n<j+1; n++) phim[t] += V[n][t]*ym[n];
+                    for (size_t n=0; n<j+1; n++) Vy[t] += V[n][t]*ym[n];
+                }
+                // apply (LU)^-1
+                vector<double> phi_add = this->_ilu.Apply(Vy);
+                // add to phi_m
+                for (size_t t=0; t<phim.size(); t++)
+                {
+                    phim[t] += phi_add[t];
                 }
                 // return phim and residual
                 return {phim, res};
@@ -415,13 +426,22 @@ namespace NBody
         double res = get<double>(restuple);
 
         // get the resulting approximate solution phim
-        // change this  to be x += LU * (V[n] * ym)
+        // have to undo the preconditioner by adding (LU)^-1 * (V[:][t]*ym)
         vector<double> phim = phi0;
+        vector<double> Vy(phim.size());
+        // calculate V[:][t]*ym
         for (size_t t=0; t<phim.size(); t++)
         {
-            for (size_t n=0; n<m; n++) phim[t] += V[n][t]*ym[n];
+            for (size_t n=0; n<m; n++) Vy[t] += V[n][t]*ym[n];
         }
-        // return phim & residual
+        // apply (LU)^-1
+        vector<double> phi_add = this->_ilu.Apply(Vy);
+        // add to phi_m
+        for (size_t t=0; t<phim.size(); t++)
+        {
+            phim[t] += phi_add[t];
+        }
+        // return phim and residual
         return {phim, res};
     }
 
@@ -460,15 +480,14 @@ namespace NBody
             size_t m = 2;
             while ((m<=restart) && (iter <= maxiter) && (!stop))
             {
-                cout << "iter=" << iter << "\n" << endl;
                 // get approximation of potential & residual from GMRES iteration
                 tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
                 // extract them from output tuple
                 potential_temp = get<vector<double>>(temptuple);
                 res = get<double>(temptuple);
 
-                cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << "\n" << endl;
-                cout << "residual = " << res << "\n" << endl;
+                // cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << "\n" << endl;
+                // cout << "residual = " << res << "\n" << endl;
 
                 // check if residual is within tolerance - stop looping if so
                 if (res < tol) stop = true;
@@ -490,7 +509,7 @@ namespace NBody
         // save potential and residual
         this->_potential = potential_temp;
         this->_residual = res;
-        cout << "GMRES converged in " << iter-1 << " iterations!\n" << endl;
+        // cout << "GMRES converged in " << iter-1 << " iterations!\n" << endl;
     }
 
     /**

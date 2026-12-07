@@ -23,11 +23,11 @@ namespace NBody
 
         // Lower triangular factor obtained from the ILU decomposition.
         // Contains the diagonal and entries below the diagonal.
-        Matrix _L;
+        Matrix _L{1,1};
 
         // Upper triangular factor obtained from the ILU decomposition.
         // Contains the diagonal and entries above the diagonal.
-        Matrix _U;
+        Matrix _U{1,1};
 
         // Dimension of the original square matrix A (n x n).
         size_t _n = 0;

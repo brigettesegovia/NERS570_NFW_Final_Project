@@ -213,6 +213,10 @@ namespace NBody
     // but I want them to *work* first
     Matrix Matrix::MatMul(Matrix matin)
     {
+        // make sure matrices are ready to go
+        assert(this->_state == MatrixState::assembled);
+        assert(matin.GetState() == MatrixState::assembled);
+
         // make sure our dimensions match
         assert(matin.GetNrows() == this->_ncols);
 
@@ -249,6 +253,10 @@ namespace NBody
 
     vector<vector<double>> Matrix::MatMul(vector<vector<double>> matin)
     {
+        
+        // make sure matrix is ready to go
+        assert(this->_state == MatrixState::assembled);
+        
         // make sure our dimensions match
         assert(matin.size() == this->_ncols);
         

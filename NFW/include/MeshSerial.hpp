@@ -6,6 +6,7 @@
 #include "Mesh.hpp"
 #include "Matrix.hpp"
 #include "ILU.hpp"
+#include <iostream>
 
 using namespace std;
 
@@ -19,7 +20,7 @@ namespace NBody
             vector<double> _density; 
             // for GMRES - 7 point stencil matrix 
             // with 0 boundary conditions for Laplacian
-            Matrix _stencil_laplacian{1,1}; // NOTE: RENAME TO _stencil_laplace FOR CLARITY
+            Matrix _stencil_laplacian{1,1};
             // for particle dynamics - 5 point stencil matrices
             // for getting first partial derivative in each direction
             // and thus constructing gradient
@@ -43,7 +44,7 @@ namespace NBody
             double _Etot_0 = 0.0; 
     
             // ILU preconditioner
-            ILU _ilu{this->_stencil_laplacian};
+            ILU _ilu;
 
             // method to construct the stencil matrices
             void _ConstructStencils();
