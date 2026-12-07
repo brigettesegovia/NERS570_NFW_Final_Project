@@ -4,6 +4,8 @@
 #include <vector>
 #include <cassert>
 #include <iostream>
+#include <cmath>
+#include <stdexcept>
 
 using namespace std;
 
@@ -128,5 +130,102 @@ namespace NBody
     void DMparticle::setAcc(const double acc_x, const double acc_y, const double acc_z)
     {
         this->_acc = {acc_x, acc_y, acc_z};
+    }
+
+    /**
+     * @brief Assigns a particle to its neighboring mesh points using CIC.
+     *
+     * Determines the eight neighboring mesh points surrounding a particle
+     * and calculates the interpolation weight associated with each point.
+     *
+     * @param dx: Uniform spacing between mesh points
+     * @param N: Number of mesh points along each dimension
+     *
+     * @return Vector containing mesh indices and CIC weights
+     */
+    vector<MeshContribution> DMparticle::MeshPointAssignment(
+        const double dx,
+        const size_t N
+    ) const
+    {
+        // Check that mesh dimensions are valid
+        if (dx <= 0.0 || N < 2)
+            throw invalid_argument("Invalid mesh dimensions or spacing.");
+
+        // Get particle position
+        const double x = _pos[0];
+        const double y = _pos[1];
+        const double z = _pos[2];
+
+        // Physical mesh boundaries: [0, L] in each dimension
+        const double L = dx * static_cast<double>(N - 1);
+
+        // Check that particle is inside the mesh
+        if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
+            x < 0.0 || x > L ||
+            y < 0.0 || y > L ||
+            z < 0.0 || z > L)
+        {
+            throw out_of_range("Particle is outside the mesh.");
+        }
+
+        // Convert physical coordinates to mesh coordinates
+        const double gx = x / dx;
+        const double gy = y / dx;
+        const double gz = z / dx;
+
+        // Find lower mesh-point indices
+        const long i = static_cast<long>(floor(gx));
+        const long j = static_cast<long>(floor(gy));
+        const long k = static_cast<long>(floor(gz));
+
+        // Fractional distances within the mesh cell
+        const double u = gx - floor(gx);
+        const double v = gy - floor(gy);
+        const double w = gz - floor(gz);
+
+        // One-dimensional CIC weights
+        const double wx[2] = {1.0 - u, u};
+        const double wy[2] = {1.0 - v, v};
+        const double wz[2] = {1.0 - w, w};
+
+        // Store the eight possible mesh contributions
+        vector<MeshContribution> contributions;
+
+        // Loop over neighboring mesh points
+        for (long a = 0; a < 2; ++a)
+        {
+            for (long b = 0; b < 2; ++b)
+            {
+                for (long c = 0; c < 2; ++c)
+                {
+                    const long ni = i + a;
+                    const long nj = j + b;
+                    const long nk = k + c;
+
+                    // Skip mesh points outside the grid
+                    if (ni < 0 || ni >= static_cast<long>(N) ||
+                        nj < 0 || nj >= static_cast<long>(N) ||
+                        nk < 0 || nk >= static_cast<long>(N))
+                    {
+                        continue;
+                    }
+
+                    // Create mesh contribution
+                    MeshContribution contribution;
+
+                    contribution.i = static_cast<size_t>(ni);
+                    contribution.j = static_cast<size_t>(nj);
+                    contribution.k = static_cast<size_t>(nk);
+
+                    // Calculate 3D CIC interpolation weight
+                    contribution.weight = wx[a] * wy[b] * wz[c];
+
+                    contributions.push_back(contribution);
+                }
+            }
+        }
+
+        return contributions;
     }
 }
