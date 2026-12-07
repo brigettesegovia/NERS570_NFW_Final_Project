@@ -553,9 +553,10 @@ namespace NBody
                     (_dx * _dy * _dz) /
                     static_cast<double>(1 << boundaryCount);
 
-                // Deposit mass weighted by CIC interpolation weight
+                // Add particle density contribution
                 _density[index] +=
-                    particle.getMass() * contribution.weight / cellVolume;
+                4.0 * PI * G_GRAV *
+                particle.getMass() * contribution.weight / cellVolume;
             }
         }
     }

@@ -72,6 +72,7 @@ namespace NBody
     {
         assert(pos.size()==3);
         this->_pos = pos;
+        _inMesh = false; // resets everytime position is called
     }
 
     /**
@@ -84,6 +85,7 @@ namespace NBody
     void DMparticle::setPos(const double pos_x, const double pos_y, const double pos_z)
     {
         this->_pos = {pos_x, pos_y, pos_z};
+        _inMesh = false; // resets everytime position is called
     }
 
     /**
@@ -150,13 +152,23 @@ namespace NBody
         const size_t nx,
         const size_t ny,
         const size_t nz
-    ) const
+    )
     {
-        // Check that mesh dimensions are valid
-        if (dx <= 0.0 || dy <= 0.0 || dz <= 0.0 ||
+        // Reset particle mesh status before checking its position
+        _inMesh = false;
+
+        // Check that mesh dimensions and spacings are valid
+        if (!isfinite(dx) || !isfinite(dy) || !isfinite(dz) ||
+            dx <= 0.0 || dy <= 0.0 || dz <= 0.0 ||
             nx < 2 || ny < 2 || nz < 2)
         {
             throw invalid_argument("Invalid mesh dimensions or spacing.");
+        }
+
+        // Make sure the particle has a valid 3D position
+        if (_pos.size() != 3)
+        {
+            throw invalid_argument("Particle position must have three components.");
         }
 
         // Get particle position
@@ -169,14 +181,21 @@ namespace NBody
         const double Ly = dy * static_cast<double>(ny - 1);
         const double Lz = dz * static_cast<double>(nz - 1);
 
-        // Check that particle is inside the mesh
-        if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
-            x < 0.0 || x > Lx ||
-            y < 0.0 || y > Ly ||
-            z < 0.0 || z > Lz)
+        // Check whether particle is inside the physical mesh
+        const bool insideMesh =
+            isfinite(x) && isfinite(y) && isfinite(z) &&
+            x >= 0.0 && x <= Lx &&
+            y >= 0.0 && y <= Ly &&
+            z >= 0.0 && z <= Lz;
+
+        // If outside the mesh, return an empty contribution vector
+        if (!insideMesh)
         {
-            throw out_of_range("Particle is outside the mesh.");
+            return {};
         }
+
+        // Particle is inside the mesh
+        _inMesh = true;
 
         // Convert physical coordinates to mesh coordinates
         const double gx = x / dx;

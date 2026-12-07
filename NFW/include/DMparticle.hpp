@@ -24,6 +24,7 @@ namespace NBody
             vector<double> _vel = {0, 0, 0}; // 3D particle velocity
             vector<double> _acc = {0, 0, 0}; // 3D particle acceleration
             // other attributes?
+            bool _inMesh = false;
         
         public:
             // constructors
@@ -43,6 +44,7 @@ namespace NBody
             [[nodiscard]] vector<double> getPos()  const noexcept { return _pos; }
             [[nodiscard]] vector<double> getVel()  const noexcept { return _vel; }
             [[nodiscard]] vector<double> getAcc()  const noexcept { return _acc; }
+            [[nodiscard]] bool           IsInMesh() const noexcept { return _inMesh; }
 
             // setters
             // void setMass(const double mass);
@@ -62,7 +64,7 @@ namespace NBody
                 const size_t nx,
                 const size_t ny,
                 const size_t nz
-            ) const;
+            );
             
             // other methods?
     };
