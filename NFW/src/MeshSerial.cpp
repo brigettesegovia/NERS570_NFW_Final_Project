@@ -526,15 +526,19 @@ namespace NBody
 
         // Clear previously recorded off-mesh particle indices
         _offMeshParticles.clear();
+        _particleContributions.clear();
+
+        // Resize contribution storage to match the number of particles
+        _particleContributions.resize(_particles.size());
 
         // Loop over all particles using their indices
         for (size_t p = 0; p < _particles.size(); ++p)
         {
             // Find the mesh points and CIC weights associated with particle
-            const vector<MeshContribution> contributions =
+            _particleContributions[p] =
                 _particles[p].MeshPointAssignment(
                     _dx, _dy, _dz, _nx, _ny, _nz
-                );
+            );
 
             // Check whether the particle made it onto the mesh
             if (!_particles[p].IsInMesh())
@@ -544,7 +548,7 @@ namespace NBody
             }
 
             // Deposit particle mass onto neighboring mesh points
-            for (const MeshContribution& contribution : contributions)
+            for (const MeshContribution& contribution : _particleContributions[p])
             {
                 const size_t i = contribution.i;
                 const size_t j = contribution.j;

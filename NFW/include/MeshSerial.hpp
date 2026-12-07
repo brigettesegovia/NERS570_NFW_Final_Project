@@ -5,6 +5,7 @@
 
 #include "Mesh.hpp"
 #include "Matrix.hpp"
+#include "DMparticle.hpp"
 #include "ILU.hpp"
 #include <iostream>
 
@@ -49,6 +50,9 @@ namespace NBody
             // Stores indices of partciles that are outside the mesh
             vector<size_t> _offMeshParticles;
 
+            // Stores CIC mesh contributions for each particle
+            vector<vector<MeshContribution>> _particleContributions;
+
             // method to construct the stencil matrices
             void _ConstructStencils();
 
@@ -71,6 +75,9 @@ namespace NBody
             
             // Returns indices of particles outside the mesh
             const vector<size_t>& GetOffMeshParticles() const { return _offMeshParticles; }
+
+            // Returns CIC contributions 
+            const vector<vector<MeshContribution>>& GetParticleContributions() const { return _particleContributions; }
 
             // Methods
 
