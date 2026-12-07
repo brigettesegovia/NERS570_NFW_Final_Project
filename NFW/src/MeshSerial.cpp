@@ -510,7 +510,7 @@ namespace NBody
         {
             // Find the mesh points and CIC weights associated with particle
             const vector<MeshContribution> contributions =
-                particle.MeshPointAssignment(_dx, _N);
+                particle.MeshPointAssignment(_dx, _dy, _dz, _nx, _ny, _nz);
 
             // Deposit particle mass onto neighboring mesh points
             for (const MeshContribution& contribution : contributions)
@@ -520,21 +520,21 @@ namespace NBody
                 const size_t k = contribution.k;
 
                 // Convert 3D indices into a 1D index
-                const size_t index = i * _N * _N + j * _N + k;
+                const size_t index = i * _ny * _nz + j * _nz + k;
 
                 // Count how many dimensions are at a boundary
                 size_t boundaryCount = 0;
 
-                if (i == 0 || i == _N - 1) ++boundaryCount;
-                if (j == 0 || j == _N - 1) ++boundaryCount;
-                if (k == 0 || k == _N - 1) ++boundaryCount;
+                if (i == 0 || i == _nx - 1) ++boundaryCount;
+                if (j == 0 || j == _ny - 1) ++boundaryCount;
+                if (k == 0 || k == _nz - 1) ++boundaryCount;
 
-                // Calculate the effective volume associated with this point
+                // Calculate effective volume associated with this point
                 const double cellVolume =
-                    (_dx * _dx * _dx) /
+                    (_dx * _dy * _dz) /
                     static_cast<double>(1 << boundaryCount);
 
-                // Deposit mass weighted by the CIC interpolation weight
+                // Deposit mass weighted by CIC interpolation weight
                 _density[index] +=
                     particle.getMass() * contribution.weight / cellVolume;
             }

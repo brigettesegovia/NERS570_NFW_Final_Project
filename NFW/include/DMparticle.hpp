@@ -54,10 +54,14 @@ namespace NBody
             void setAcc(const vector<double> acc);
             void setAcc(const double acc_x, const double acc_y, const double acc_z);
 
-            // Particle-in-Cell methods
-            [[nodiscard]] vector<MeshContribution> MeshPointAssignment(
+            // Calculate mesh points and CIC interpolation weights
+            vector<MeshContribution> MeshPointAssignment(
                 const double dx,
-                const size_t N
+                const double dy,
+                const double dz,
+                const size_t nx,
+                const size_t ny,
+                const size_t nz
             ) const;
             
             // other methods?

@@ -145,34 +145,43 @@ namespace NBody
      */
     vector<MeshContribution> DMparticle::MeshPointAssignment(
         const double dx,
-        const size_t N
+        const double dy,
+        const double dz,
+        const size_t nx,
+        const size_t ny,
+        const size_t nz
     ) const
     {
         // Check that mesh dimensions are valid
-        if (dx <= 0.0 || N < 2)
+        if (dx <= 0.0 || dy <= 0.0 || dz <= 0.0 ||
+            nx < 2 || ny < 2 || nz < 2)
+        {
             throw invalid_argument("Invalid mesh dimensions or spacing.");
+        }
 
         // Get particle position
         const double x = _pos[0];
         const double y = _pos[1];
         const double z = _pos[2];
 
-        // Physical mesh boundaries: [0, L] in each dimension
-        const double L = dx * static_cast<double>(N - 1);
+        // Physical mesh boundaries
+        const double Lx = dx * static_cast<double>(nx - 1);
+        const double Ly = dy * static_cast<double>(ny - 1);
+        const double Lz = dz * static_cast<double>(nz - 1);
 
         // Check that particle is inside the mesh
         if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
-            x < 0.0 || x > L ||
-            y < 0.0 || y > L ||
-            z < 0.0 || z > L)
+            x < 0.0 || x > Lx ||
+            y < 0.0 || y > Ly ||
+            z < 0.0 || z > Lz)
         {
             throw out_of_range("Particle is outside the mesh.");
         }
 
         // Convert physical coordinates to mesh coordinates
         const double gx = x / dx;
-        const double gy = y / dx;
-        const double gz = z / dx;
+        const double gy = y / dy;
+        const double gz = z / dz;
 
         // Find lower mesh-point indices
         const long i = static_cast<long>(floor(gx));
@@ -204,9 +213,9 @@ namespace NBody
                     const long nk = k + c;
 
                     // Skip mesh points outside the grid
-                    if (ni < 0 || ni >= static_cast<long>(N) ||
-                        nj < 0 || nj >= static_cast<long>(N) ||
-                        nk < 0 || nk >= static_cast<long>(N))
+                    if (ni < 0 || ni >= static_cast<long>(nx) ||
+                        nj < 0 || nj >= static_cast<long>(ny) ||
+                        nk < 0 || nk >= static_cast<long>(nz))
                     {
                         continue;
                     }
