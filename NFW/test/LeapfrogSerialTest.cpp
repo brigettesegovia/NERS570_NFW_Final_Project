@@ -234,7 +234,12 @@ int main(int argc, char* argv[])
     const double dt         = (argc > 4) ? stod(argv[4])  : 0.002;
     const string prefix     = (argc > 5) ? argv[5]        : "";
     const double densityTol = (argc > 6) ? stod(argv[6])  : 0.0;
-
+    // Check parallelization
+    #pragma omp parallel
+    {
+        #pragma omp single
+        cout << "Using " << omp_get_num_threads() << " threads" << endl;
+    }
     // ------------------------------------------------------------------
     // checks of the integrator and the PM force
     // ------------------------------------------------------------------

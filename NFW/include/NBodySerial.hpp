@@ -514,6 +514,7 @@ namespace NBody
         const vector<double>& P = this->_potential;
 
         double sum = 0.0;
+        #pragma omp parallel for reduction(+:sum) schedule(static)
         for (size_t i = 1; i < n-1; i++)
         for (size_t j = 1; j < n-1; j++)
         for (size_t k = 1; k < n-1; k++)
@@ -625,6 +626,7 @@ namespace NBody
             // red-black ordering: update all nodes with (i+j+k) even, then all with (i+j+k) odd
             for (size_t color = 0; color < 2; color++)
             {
+                #pragma omp parallel for schedule(static)
                 for (size_t i = 1; i < n-1; i++)
                 for (size_t j = 1; j < n-1; j++)
                 {

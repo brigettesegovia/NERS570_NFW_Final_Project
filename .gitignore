@@ -1,5 +1,6 @@
 # build outputs
 leapfrog_serial
+leapfrog_parallel
 *.o
 *.a
 build/
@@ -7,6 +8,7 @@ build/
 # simulation output
 *.csv
 *.log
+*log*
 plots/
 *.mp4
 *.gif
