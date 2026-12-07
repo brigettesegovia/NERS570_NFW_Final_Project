@@ -10,11 +10,11 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <numeric>
 
 using namespace std;
 
 namespace NBody{
-
 
     /**
      * @brief: Approximates the potential at the position of a particle that
@@ -35,20 +35,22 @@ namespace NBody{
         // single particle had left the mesh but if that's happening we have bigger problems
         if (*mtot_mesh_ptr<_particles[0].getMass())
         {
-            // total mass of particles in mesh
-            // for consistency, remove masses of particles outside of mesh from total mass
-            // only do for current particle for now; not that it should matter
-            // much with 100K particles. Steven will eventually add an "OUTSIDE MESH"
-            // flag or something to each particle
-            *mtot_mesh_ptr = this->_Mtot - _particles[p_idx].getMass();
+            *mtot_mesh_ptr = this->_Mtot;
+            // subtract masses of off-mesh particles from total mass
+            for (size_t om_idx : _offMeshParticles)
+            {
+                *mtot_mesh_ptr -= _particles[om_idx].getMass();
+            }
 
             // get center of mass of particles in mesh
             for (size_t p=0; p<_particles.size(); p++)
             {
-                if (p!=p_idx)
+                DMparticle particle = _particles[p];
+                // check if particle is on the mesh
+                if (particle.IsInMesh())
                 {
-                    vector<double> pos = _particles[p].getPos();
-                    double m = _particles[p].getMass();
+                    vector<double> pos = particle.getPos();
+                    double m = particle.getMass();
                     for (size_t i=0; i<3; i++) (*com_mesh_ptr)[i] += m*pos[i];
                 }
             }
@@ -172,52 +174,48 @@ namespace NBody{
             double particle_potential;
             double fac;
             
-            // get rough idea of index position of particle
-            // by dividing its position vector by dx, dy, dz
-            // NOTE: THIS ASSUMES PHYSICAL POSITION (0,0,0)
-            // CORRESPONDS TO INDEX POSITION (0,0,0)
-            vector<double> idx_pos (3);
-            vector<double> real_pos = particle.getPos();
-            // maybe change dx, dy, dz to be in a vector?
-            // eh it's probably fine
-            idx_pos[0] = real_pos[0]/this->_dx;
-            idx_pos[1] = real_pos[1]/this->_dy;
-            idx_pos[2] = real_pos[2]/this->_dx;
+            // vvvv UPDATE THIS vvvv
+
             // check to make sure it's within the bounds of the mesh still
-            if 
-                ( 
-                    // +/- 0.5 because we need to account for the cell widths
-                    ((idx_pos[0]<= static_cast<double>(this->_nx)+0.5) && (idx_pos[0]>=-0.5)) &&
-                    ((idx_pos[1]<= static_cast<double>(this->_ny)+0.5) && (idx_pos[1]>=-0.5)) &&
-                    ((idx_pos[2]<= static_cast<double>(this->_nz)+0.5) && (idx_pos[2]>=-0.5))
-                )
+            if (particle.IsInMesh())
             {
-                // if so, get closest mesh cell center
-                vector<size_t> closest_idx (3);
-                for (size_t i=0; i<3; i++)
+                // get mesh contributions of particle
+                vector<MeshContribution> contribs = _particleContributions[pidx];
+                
+                // interpolate to get potential at particle position
+                // and to get grad of potential at particle position
+                // interpolated potential at particle's position
+                double particle_potential = 0.0;
+                // temporary vector to store the particle's acceleration
+                vector<double> particle_acc(3,0.0);
+                // loop through all nearby mesh cells that particle contributes to
+                for (size_t n=0; n<contribs.size(); n++)
                 {
-                    closest_idx[i] = ceil(idx_pos[i]) - idx_pos[i] <= 0.5 ? 
-                                          static_cast<size_t>(ceil(idx_pos[i]))
-                                        : static_cast<size_t>(floor(idx_pos[i]));
+                    // get nearby mesh cell indicies
+                    size_t i = contribs[n].i; size_t j = contribs[n].j; size_t k = contribs[n].k;
+                    // get weight of mesh cell
+                    double w = contribs[n].weight;
+                    // 1D index for vectors storing 3D quantities
+                    size_t q = Calc1DIndex(i,j,k);
+                    // potential at nearby mesh cell multiplied by its weight
+                    particle_potential += w * _potential[q];
+                    // accleration contribution from gradient of potential at nearby mesh cell
+                    particle_acc[0] += -w * partial_x_potential[q];
+                    particle_acc[1] += -w * partial_y_potential[q];
+                    particle_acc[2] += -w * partial_z_potential[q];
                 }
- 
-                size_t idx_1d = Calc1DIndex(closest_idx[0], closest_idx[1], closest_idx[2]);
-                // get potential there
-                particle_potential = _potential[idx_1d];
+                // assign acceleration to particle
+                particle.setAcc(particle_acc);
+                
                 // factor for multiplying potential energy later
                 fac = 0.5;
-                
-                // also get gradient of potential there
-                // and use it to calculate acceleration
-                particle.setAcc(-partial_x_potential[idx_1d],
-                                -partial_y_potential[idx_1d],
-                                -partial_z_potential[idx_1d]);    
             }
             else
             {
                 // approximate potential as being from point mass
                 // with position = center of mass of particles on mesh
                 // and mass = total mass of particles on mesh
+                // this also updates the particle's acceleration
                 particle_potential = PointMassPotential(pidx, &mtot_mesh, &com_mesh);
                 // factor for multiplying potential energy later
                 fac = 1.0;
@@ -301,7 +299,7 @@ namespace NBody{
         // calculate center of mass for ALL particles
         // CoM position vector
         vector<double> com(3, 0.0);
-        for (DMparticle particle : _particles)
+        for (const DMparticle& particle : _particles)
         {
             double m = particle.getMass();
             vector<double> pos = particle.getVel();

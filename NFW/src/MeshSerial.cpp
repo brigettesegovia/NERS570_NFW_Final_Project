@@ -463,7 +463,7 @@ namespace NBody
     {
         // temporary vector to store potential
         // NOTE: try using the previous timestep's potential as a starting guess?
-        vector<double> potential_temp(this->_nx*this->_ny*this->_nx, 0.0);
+        vector<double> potential_temp(this->_nx*this->_ny*this->_nz, 0.0);
         // temporary variable to store current iteration's residual
         double res = -1.0; // set to -1 so easy to tell if not being updated properly
         // whether to stop loop
@@ -555,7 +555,7 @@ namespace NBody
                 const size_t k = contribution.k;
 
                 // Convert 3D indices into a 1D index
-                const size_t index = i * _ny * _nz + j * _nz + k;
+                const size_t index = Calc1DIndex(i,j,k);
 
                 // Count how many dimensions are at a boundary
                 size_t boundaryCount = 0;
@@ -601,7 +601,7 @@ namespace NBody
      */
     inline size_t MeshSerial::Calc1DIndex(const size_t i, const size_t j, const size_t k)
     {
-        return (this->_nx)*(this->_nx)*i + (this->_ny)*j + k;
+        return (this->_nx)*(this->_ny)*i + (this->_ny)*j + k;
     }
 
     /**
@@ -617,11 +617,11 @@ namespace NBody
         // vector containing 3D indices (i, j, k)
         vector<size_t> idx_3d(3);
         // i (x)
-        idx_3d[0] = q / (this->_nx)*(this->_nx);
+        idx_3d[0] = q / (this->_nx)*(this->_ny);
         // j (y)
-        idx_3d[1] = (q - idx_3d[0]*(this->_nx)*(this->_nx)) / this->_ny;
+        idx_3d[1] = (q - idx_3d[0]*(this->_nx)*(this->_ny)) / this->_ny;
         // k (z)
-        idx_3d[2] = (q - idx_3d[0]*(this->_nx)*(this->_nx) - idx_3d[1]*this->_ny);
+        idx_3d[2] = (q - idx_3d[0]*(this->_nx)*(this->_ny) - idx_3d[1]*this->_ny);
 
         return idx_3d;
     }
