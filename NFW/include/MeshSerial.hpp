@@ -85,7 +85,7 @@ namespace NBody
             void                          CalculateDensity() override;
             void                          UpdateParticlePositions(const double dt);
             void                          UpdateParticleVelocities(const double dt);
-            void                          InitializeParticles() override;
+            void                          InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05);
             size_t                        Calc1DIndex(const size_t i, const size_t j, const size_t k);
             vector<size_t>                Calc3DIndex(const size_t q);
             // GMRES methods

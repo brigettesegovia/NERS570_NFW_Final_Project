@@ -7,6 +7,7 @@
 #include <cmath>
 #include <tuple>
 #include <algorithm>
+#include <random>
 
 // NOTE FROM HANGA: I MAY HAVE TO REWRITE MY STUFF WITH PROPER ARRAYS
 // INSTEAD OF VECTORS OF VECTORS BECAUSE APPARENTLY THOSE ARE SLOW AF
@@ -580,13 +581,26 @@ namespace NBody
     /**
      * @brief Initialize particles within the mesh
      * 
-     * Initializes the particles and associates them with their corresponding mesh cells.
-     * 
-     * Currently a placeholder for the numerical implementation
+     * Initializes the particle positions and velocities.
      */
-    void MeshSerial::InitializeParticles()
+    void MeshSerial::InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05)
     {
-        cout << "Initializing particles in serial mesh..." << endl;
+        cout << "Initializing particles in serial mesh...\n" << endl;
+        random_device rd;
+        mt19937 gen(rd());
+        uniform_real_distribution<double> uniform_dist(0.0, 1.0);
+        normal_distribution<double> normal_dist(0, vel_disp_stddev);
+
+        for (int i = 0; i < nParticles; i++) {
+            double r = radius * pow(uniform_dist(gen), 1.0/3.0);
+            double theta = M_PI * uniform_dist(gen);
+            double phi = 2.0 * M_PI * uniform_dist(gen);
+            vector<double> pos = {r * sin(theta) * cos(phi), r * sin(theta) * sin(phi), r * cos(theta)};
+            
+            vector<double> vel = {0.0+normal_dist(gen), 0.0+normal_dist(gen), 0.0+normal_dist(gen)};
+            
+            _particles.emplace_back(1.0/nParticles, pos, vel);
+        }
     }
 
     /**
