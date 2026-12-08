@@ -82,10 +82,10 @@ namespace NBody
             // Methods
 
             void                          CalculatePotential(const size_t restart, const size_t maxiter, const double tol);
-            void                          CalculateDensity() override;
+            void                          CalculateDensity();
             void                          UpdateParticlePositions(const double dt);
             void                          UpdateParticleVelocities(const double dt);
-            void                          InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05);
+            void                          InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05, const double total_mass = 1.0);
             size_t                        Calc1DIndex(const size_t i, const size_t j, const size_t k);
             vector<size_t>                Calc3DIndex(const size_t q);
             // GMRES methods
@@ -95,7 +95,7 @@ namespace NBody
             // Leapfrog integration methods
             void                          LeapfrogStep(const double dt, size_t restart, size_t maxiter_pot, double tol);
             void                          LeapfrogIntegrate(const double dt, const double tmax, const size_t ndt_save, const size_t ndt_track, 
-                                                            size_t restart, size_t maxiter_pot, double tol, 
+                                                            const size_t restart, const size_t maxiter_pot, const double tol, 
                                                             const string& snap_prefix="NFWsim_serial", ostream& out=cout);
             void                          UpdateTotalKineticEnergy();
             void                          UpdateParticleAccelerations();

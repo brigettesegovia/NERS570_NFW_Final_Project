@@ -17,7 +17,6 @@ using namespace std;
 
 namespace NBody
 {
-    using namespace std;
 
     // constructors
 
@@ -38,11 +37,15 @@ namespace NBody
     MeshSerial::MeshSerial(size_t nx, size_t ny, size_t nz, double dx, double dy, double dz):
     Mesh(nx, ny, nz, dx, dy, dz)
     {
+        cout << "Initializing mesh...\n" << endl;
         // construct Laplacian and gradient stencils
         _ConstructStencils();
         // compute the incomplete LU factorization of the Laplacian stencil
         // to use as a preconditioner later
         this->_ilu = ILU(this->_stencil_laplacian);
+        // initialize potential and density vectors
+        _potential = vector<double>(this->_nx*this->_ny*this->_nz, 0.0);
+        _density = vector<double>(this->_nx*this->_ny*this->_nz, 0.0);
     }
 
     /**
@@ -304,7 +307,7 @@ namespace NBody
         {
             // sum over all components "beneath" current ym[i]
             double back_sum = 0.0;
-            for (int j=i+1; j<m; j++) back_sum += R[i][j]*ym[j];
+            for (int j=i+1; j<static_cast<int>(m); j++) back_sum += R[i][j]*ym[j];
             // calculate ym[i]
             ym[i] = (z[i] - back_sum)/R[i][i];
         }
@@ -345,7 +348,6 @@ namespace NBody
      */
     tuple<vector<double>, double> MeshSerial::GMRES(const vector<double>& phi0, const size_t m, const double tol)
     {
-        // NOTE: FOR SOME OF THESE, CHANGE FUNC INPUTS TO PASS BY REFERENCE
         // calculate initial residual
         double mesh_size = this->_nx * this->_ny * this->_nz;
         vector<double> r0(mesh_size, 0.0);
@@ -372,6 +374,8 @@ namespace NBody
             // have A * ((LU)^-1 * v_j)
             vector<double> zj = this->_ilu.Apply(V[j]);
             vector<double> wj = this->_stencil_laplacian.MatVec(zj);
+
+            // 
             
             // construct orthonormal basis with modified Gram-Schmidt
             for (size_t i=0; i<=j; i++)
@@ -465,7 +469,7 @@ namespace NBody
     {
         // temporary vector to store potential
         // NOTE: try using the previous timestep's potential as a starting guess?
-        vector<double> potential_temp(this->_nx*this->_ny*this->_nz, 0.0);
+        vector<double> potential_temp = _potential; //(this->_nx*this->_ny*this->_nz, 0.0);
         // temporary variable to store current iteration's residual
         double res = -1.0; // set to -1 so easy to tell if not being updated properly
         // whether to stop loop
@@ -482,17 +486,20 @@ namespace NBody
             size_t m = 2;
             while ((m<=restart) && (iter <= maxiter) && (!stop))
             {
+                cout << "iter=" << iter << "\n" << endl;
+
                 // get approximation of potential & residual from GMRES iteration
                 tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
                 // extract them from output tuple
                 potential_temp = get<vector<double>>(temptuple);
                 res = get<double>(temptuple);
 
-                // cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << "\n" << endl;
-                // cout << "residual = " << res << "\n" << endl;
+                cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << "\n" << endl;
+                cout << "residual = " << res << "\n" << endl;
 
                 // check if residual is within tolerance - stop looping if so
                 if (res < tol) stop = true;
+
                 m++;
                 iter++;
             }
@@ -503,7 +510,8 @@ namespace NBody
         // tell the user GMRES failed to converge and stop the program.
         if (iter >= maxiter)
         {
-            cerr << "MeshSerial::CalculatePotential: GMRES failed to converge within maximimum number of iterations (" << maxiter << ").\n" << endl;
+            cerr << "Error on timestep " << this->_step << ":\n" << endl;
+            cerr << "MeshSerial::CalculatePotential:GMRES failed to converge within maximimum number of iterations (" << maxiter << ").\n" << endl;
             exit(1);
         }
 
@@ -548,7 +556,6 @@ namespace NBody
                 _offMeshParticles.push_back(p);
                 continue;
             }
-
             // Deposit particle mass onto neighboring mesh points
             for (const MeshContribution& contribution : _particleContributions[p])
             {
@@ -557,7 +564,7 @@ namespace NBody
                 const size_t k = contribution.k;
 
                 // Convert 3D indices into a 1D index
-                const size_t index = Calc1DIndex(i,j,k);
+                const size_t index = Calc1DIndex(i,j,k); 
 
                 // Count how many dimensions are at a boundary
                 size_t boundaryCount = 0;
@@ -586,7 +593,7 @@ namespace NBody
      * 
      * Same as in the MeshParallel implementation for now
      */
-    void MeshSerial::InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05)
+    void MeshSerial::InitializeParticles(const int nParticles, const double radius, const double vel_disp_stddev, const double total_mass)
     {
         cout << "Initializing particles in serial mesh..." << endl;
         random_device rd;
@@ -594,15 +601,19 @@ namespace NBody
         uniform_real_distribution<double> uniform_dist(0.0, 1.0);
         normal_distribution<double> normal_dist(0, vel_disp_stddev);
 
+        // mesh center
+        vector<double> meshc = {(this->_nx * this->_dx)/2.0, (this->_ny * this->_dy)/2.0, (this->_nz * this->_dz)/2.0};
+
         for (int i = 0; i < nParticles; i++) {
             double r = radius * pow(uniform_dist(gen), 1.0/3.0);
             double theta = M_PI * uniform_dist(gen);
             double phi = 2.0 * M_PI * uniform_dist(gen);
-            vector<double> pos = {r * sin(theta) * cos(phi), r * sin(theta) * sin(phi), r * cos(theta)};
+            vector<double> pos = {meshc[0] + r * sin(theta) * cos(phi), meshc[1] + r * sin(theta) * sin(phi), meshc[2] + r * cos(theta)};
             
             vector<double> vel = {0.0+normal_dist(gen), 0.0+normal_dist(gen), 0.0+normal_dist(gen)};
             
-            _particles.emplace_back(1.0/nParticles, pos, vel);
+            // originally hardcoded to 1.0, now variable
+            _particles.emplace_back(total_mass/nParticles, pos, vel);
         }
     }
 
@@ -616,7 +627,7 @@ namespace NBody
      * 
      * @returns: (size_t) the flattened 1D index
      */
-    inline size_t MeshSerial::Calc1DIndex(const size_t i, const size_t j, const size_t k)
+    size_t MeshSerial::Calc1DIndex(const size_t i, const size_t j, const size_t k)
     {
         return (this->_nx)*(this->_ny)*i + (this->_ny)*j + k;
     }
@@ -629,7 +640,7 @@ namespace NBody
      * 
      * @returns: (vector<size_t>) a vector of the indices {i, j, k}
      */
-    inline vector<size_t> MeshSerial::Calc3DIndex(const size_t q)
+    vector<size_t> MeshSerial::Calc3DIndex(const size_t q)
     {
         // vector containing 3D indices (i, j, k)
         vector<size_t> idx_3d(3);

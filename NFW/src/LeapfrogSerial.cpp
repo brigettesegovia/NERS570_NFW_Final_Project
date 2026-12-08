@@ -10,7 +10,6 @@
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <numeric>
 
 using namespace std;
 
@@ -153,10 +152,6 @@ namespace NBody{
         vector<double> partial_x_potential = this->_stencil_grad_x.MatVec(_potential);
         vector<double> partial_y_potential = this->_stencil_grad_y.MatVec(_potential);
         vector<double> partial_z_potential = this->_stencil_grad_z.MatVec(_potential);
-       
-        // doing nearest grid point assignment for now until 
-        // actual CIC particle-mesh assignment is ready to go
-        // REPLACE LATER
 
         // this is for if particles have exited the mesh
         // probably won't be needed most of the time so
@@ -204,6 +199,7 @@ namespace NBody{
                     particle_acc[1] += -w * partial_y_potential[q];
                     particle_acc[2] += -w * partial_z_potential[q];
                 }
+                cout << "particle " << pidx << " phi=" << particle_potential << "\n" << endl;
                 // assign acceleration to particle
                 particle.setAcc(particle_acc);
                 
@@ -222,7 +218,7 @@ namespace NBody{
             }
 
            // add to gravitational potential energy
-           this->_Wtot -= G_GRAV*fac*particle.getMass()*particle_potential;
+           this->_Wtot += G_GRAV*fac*particle.getMass()*particle_potential;
         }
 
     }
@@ -464,7 +460,7 @@ namespace NBody{
      */
     void MeshSerial::LeapfrogIntegrate(const double dt, const double tmax, 
                                        const size_t ndt_save, const size_t ndt_track,
-                                       size_t restart, size_t maxiter_pot, double tol, // params for GMRES
+                                       const size_t restart, const size_t maxiter_pot, const double tol, // params for GMRES
                                        const string& snap_prefix, ostream& out)
     {
         // MAKE SURE OUR MESH IS POPULATED WITH PARTICLES BEFORE STARTING
@@ -489,7 +485,10 @@ namespace NBody{
             << setw(12) << "dE/|E0|"
             << setw(12) << "|L|"
             << setw(9)  << "2K/|W|"
-            << setw(13+res_prec) << "GMRES residual\n" << endl;
+            << setw(15+res_prec) << "GMRES residual\n" << endl;
+
+        // calculate initial density
+        CalculateDensity();
 
         // start with a calculation of the potential
         // and resulting accelerations and energies 
