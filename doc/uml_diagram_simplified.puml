@@ -1,0 +1,70 @@
+@startuml NFW
+
+class DMparticle {
+    - mass : double
+    - position : vector<double>
+    - velocity : vector<double>
+    - acceleration : vector<double>
+    + MeshPointAssignment(...) : vector<MeshContribution>
+}
+
+struct MeshContribution {
+    + i, j, k : size_t
+    + weight : double
+}
+
+abstract class Mesh {
+    # particles : vector<DMparticle>
+    # nx, ny, nz : size_t
+    # dx, dy, dz : double
+    {abstract} + CalculateDensity() : void
+    {abstract} + InitializeParticles() : void
+}
+
+class MeshSerial {
+    - density : vector<double>
+    - potential : vector<double>
+    - ilu : ILU
+    + CalculatePotential(...) : void
+    + CalculateDensity() : void
+    + GMRES(...) : vector<double>
+    + LeapfrogIntegrate(...) : void
+}
+
+class MeshParallel {
+    - density : double***
+    - potential : double***
+    + CalculateDensity() : void
+    + CalculatePotential() : void
+    + UpdateParticlePositions() : void
+    + UpdateParticleVelocities() : void
+}
+
+class Matrix {
+    - values : vector<double>
+    - row_ptr : vector<size_t>
+    - col_idx : vector<size_t>
+    + SetValue(...) : void
+    + Assemble() : void
+    + MatVec(...) : vector<double>
+    + MatMul(...) : Matrix
+}
+
+class ILU {
+    - L, U : Matrix
+    + Apply(rhs) : vector<double>
+    + ForwardSolve(rhs) : vector<double>
+    + BackwardSolve(rhs) : vector<double>
+}
+
+' Relationships
+DMparticle ..> MeshContribution : returns
+Mesh o-- DMparticle : contains
+MeshSerial --|> Mesh
+MeshParallel --|> Mesh
+MeshSerial *-- Matrix : contains
+MeshSerial *-- ILU : contains
+MeshSerial ..> MeshContribution : stores
+ILU --> Matrix : uses
+
+@enduml

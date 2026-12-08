@@ -4,52 +4,155 @@ class DMparticle
 DMparticle : - mass : double
 DMparticle : - position : vector<double>
 DMparticle : - velocity : vector<double>
+DMparticle : - acceleration : vector<double>
+DMparticle : - inMesh : bool
+
 DMparticle : + getMass(): double
-DMparticle : + setPos(position: vector<double>): void
 DMparticle : + getPos(): vector<double>
-DMparticle : + setVel(velocity: vector<double>): void
 DMparticle : + getVel(): vector<double>
-DMparticle : + MeshPointAssignment(position: vector<double>): vector<size_t> 
+DMparticle : + IsInMesh() : bool
+
+DMparticle : + setPos(position: vector<double>): void
+DMparticle : + setVel(velocity: vector<double>): void
+DMparticle : + setAcc(acceleration: vector<double>): void
+
+DMparticle : + MeshPointAssignment(dx, dy, dz, nx, ny, nz): vector<MeshContribution> 
+
+struct MeshContribution
+MeshContribution : + i, j, k : size_t
+MeshContribution : + weight : double
 
 abstract class Mesh
-Mesh : - position : size_t***[]
+Mesh : # position : size_t***
 ' What particles are associated with this mesh cell
-Mesh : - ParticleAssociation[] : size_t***[]
-Mesh : - particles[] : vector<DMparticle>
-'
-Mesh : + getPos() : size_t***[]
-Mesh : {abstract} + CalculatePotential() : void
-Mesh : {abstract} + CalculateDensity() : void
-Mesh : {abstract} + UpdateParticlePositions() : void
-Mesh : {abstract} + UpdateParticleVelocities() : void
-Mesh : {abstract} + InitializeParticles() : void
+Mesh : # ParticleAssociation : size_t***
+Mesh : # particles : vector<DMparticle>
+Mesh : # nx : size_t
+Mesh : # ny : size_t
+Mesh : # nz : size_t
+Mesh : # dx : double
+Mesh : # dy : double
+Mesh : # dz : double
+
+Mesh : + getPosition() : size_t***
+Mesh : + getNx() : size_t
+Mesh : + getNy() : size_t
+Mesh : + getNz() : size_t
+Mesh : + getDx() : double
+Mesh : + getDy() : double
+Mesh : + getDz() : double
+
+Mesh : {abstract} + CalculateDensity() : void {abstract}
+Mesh : {abstract} + InitializeParticles() : void {abstract}
 
 class MeshSerial
-MeshSerial : - density : Matrix
-MeshSerial : - potential : Matrix
+MeshSerial : - density : vector<double>
+MeshSerial : - potential : vector<double>
+MeshSerial : - stencil_laplacian : Matrix
+MeshSerial : - stencil_grad_x : Matrix
+MeshSerial : - stencil_grad_y : Matrix
+MeshSerial : - stencil_grad_z : Matrix
+MeshSerial : - residual : double
+MeshSerial : - time : double
+MeshSerial : - step : size_t
+MeshSerial : - Wtot : double
+MeshSerial : - Ktot : double
+MeshSerial : - Mtot : double
+MeshSerial : - Etot_0 : double
+MeshSerial : - ilu : ILU
+MeshSerial : - offMeshParticles : vector<size_t>
+MeshSerial : - particleContributions : vector<vector<MeshContribution>>
+
+MeshSerial : + getPotential(): vector<double>
+MeshSerial : + getDensity(): vector<double>
+MeshSerial : + GetOffMeshParticles(): vector<size_t>
+MeshSerial : + GetParticleContributions(): vector<vector<MeshContribution>>
+
+MeshSerial : + CalculatePotential(restart, maxiter, tol): void
+MeshSerial : + CalculateDensity(): void
+MeshSerial : + InitializeParticles(): void
+MeshSerial : + UpdateParticlePositions(dt): void
+MeshSerial : + UpdateParticleVelocities(dt): void
+MeshSerial : + Calc1DIndex(i, j, k): size_t
+MeshSerial : + Calc3DIndex(q): vector<size_t>
+
+MeshSerial : + GMRES(x0, m, tol): tuple<vector<double>, double>
+MeshSerial : + LeastSquares(H, beta): tuple<vector<double>, double>
+MeshSerial : + ConstructGivens(v, i, k): Matrix
+
+MeshSerial : + LeapfrogStep(dt, restart, maxiter_pot, tol): void
+MeshSerial : + LeapfrogIntegrate(...): void
+MeshSerial : + UpdateTotalKineticEnergy(): void
+MeshSerial : + UpdateParticleAccelerations(): void
+MeshSerial : + CalcTotalAngularMomentum(): double
+MeshSerial : + SaveSnapshot(snap_prefix, snap_count): void
+MeshSerial : + TrackProgress(out, res_prec): void
+MeshSerial : + PointMassPotential(p_idx, mtot_mesh, com_mesh): double
 
 class MeshParallel
-MeshParallel : - density : double***[]
-MeshParallel : - potential : double***[]
+MeshParallel : - potential : double***
+MeshParallel : - density : double***
+
+MeshParallel : + getPotential(): double***
+MeshParallel : + getDensity(): double***
+
+MeshParallel : + CalculatePotential(): void
+MeshParallel : + CalculateDensity(): void
+MeshParallel : + UpdateParticlePositions(): void
+MeshParallel : + UpdateParticleVelocities(): void
+MeshParallel : + InitializeParticles(): void
 
 class Matrix
+Matrix : - state : MatrixState
 Matrix : - nrows : size_t
 Matrix : - ncols : size_t
 Matrix : - nnz : size_t
+Matrix : - buildCoeff : CoeffMap
 Matrix : - values : vector<double>
 Matrix : - row_ptr : vector<size_t>
 Matrix : - col_idx : vector<size_t>
-Matrix : + MatVec(vecin: vector<double>) : vector<double>
-Matrix : + SetValue(i: size_t, j: size_t, value: double) : void
-Matrix : + GetValue(i: size_t, j: size_t) : double
-'Matrix : + Transpose() : Matrix
-Matrix : + Assemble() : void
-Matrix : + Dissemble() : void
 
+Matrix : + GetState() : MatrixState
+Matrix : + GetNrows(): size_t
+Matrix : + GetNcols(): size_t
+Matrix : + GetNnz(): size_t
+Matrix : + GetCoeffMap(): const CoeffMap&
+Matrix : + GetValue(i, j): double
+Matrix : + GetRowEntries(i): vector<pair<size_t, double>>
+
+Matrix : + SetValue(i, j, val): void
+
+Matrix : + Assemble(): void
+Matrix : + Disassemble(): void
+
+Matrix : + MatVec(vecin): vector<double>
+Matrix : + MatMul(matin): Matrix
+Matrix : + MatMul(matin): vector<vector<double>>
+
+class ILU
+ILU : - L : Matrix
+ILU : - U : Matrix
+ILU : - n : size_t
+ILU : - initialized : bool
+
+ILU : + Apply(rhs): vector<double>
+ILU : + ForwardSolve(rhs): vector<double>
+ILU : + BackwardSolve(rhs): vector<double>
+ILU : + GetL(): const Matrix&
+ILU : + GetU(): const Matrix&
+
+'Relationships'
+DMparticle ..> MeshContribution : returns
 
 Mesh o-- DMparticle : contains
+
 MeshSerial --|> Mesh
 MeshParallel --|> Mesh
-Matrix -- MeshSerial : used by
+
+MeshSerial *-- Matrix : contains
+MeshSerial *-- ILU : contains
+MeshSerial ..> MeshContribution : stores
+
+ILU --> Matrix : uses
 
 @enduml
