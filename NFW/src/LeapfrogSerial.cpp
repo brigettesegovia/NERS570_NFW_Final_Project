@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <stdexcept>
 
 using namespace std;
 
@@ -74,6 +75,10 @@ namespace NBody{
             r += rvec[i]*rvec[i];
         }
         r = sqrt(r);
+        if (r == 0.0)
+        {
+            throw runtime_error("PointMassPotential: off-mesh particle is at the on-mesh center of mass.");
+        }
 
         // get acceleration of the particle - a = G*M* (r_x) / |r|^3
         for (size_t i=0; i<3; i++) acc_off[i] = -G_GRAV * (*mtot_mesh_ptr) * rvec[i] / (r*r*r);
@@ -164,7 +169,7 @@ namespace NBody{
 
         for (size_t pidx=0; pidx<_particles.size(); pidx++)
         {
-            DMparticle particle = _particles[pidx];
+            DMparticle& particle = _particles[pidx];
             // (approximate) potential at position of particle
             double particle_potential;
             double fac;
@@ -180,7 +185,7 @@ namespace NBody{
                 // interpolate to get potential at particle position
                 // and to get grad of potential at particle position
                 // interpolated potential at particle's position
-                double particle_potential = 0.0;
+                particle_potential = 0.0;
                 // temporary vector to store the particle's acceleration
                 vector<double> particle_acc(3,0.0);
                 // loop through all nearby mesh cells that particle contributes to
@@ -218,7 +223,7 @@ namespace NBody{
             }
 
            // add to gravitational potential energy
-           this->_Wtot += G_GRAV*fac*particle.getMass()*particle_potential;
+           this->_Wtot += fac*particle.getMass()* particle_potential;
         }
 
     }
@@ -237,7 +242,7 @@ namespace NBody{
             vector<double> vel = particle.getVel();
             // KE_particle = m * v^2 / 2
             this->_Ktot += 0.5 * particle.getMass() *
-                                           (vel[0]*vel[0] + vel[1*vel[1]]
+                                           (vel[0]*vel[0] + vel[1]*vel[1]
                                            + vel[2]*vel[2]);
         }
         
@@ -298,7 +303,7 @@ namespace NBody{
         for (const DMparticle& particle : _particles)
         {
             double m = particle.getMass();
-            vector<double> pos = particle.getVel();
+            vector<double> pos = particle.getPos();
             for (size_t i=0; i<3; i++) com[i] += m*pos[i];
         }
         for (size_t i=0; i<3; i++) com[i] /= this->_Mtot;
@@ -317,9 +322,9 @@ namespace NBody{
             for (size_t i=0; i<3; i++) r[i] = pos[i] - com[i];
 
             // cross product for L
-            L[0] += m * (pos[1]*vel[2] - pos[2]*vel[1]);
-            L[1] += m * (pos[2]*vel[0] - pos[0]*vel[2]);
-            L[2] += m * (pos[0]*vel[1] - pos[1]*vel[0]);
+            L[0] += m * (r[1]*vel[2] - r[2]*vel[1]);
+            L[1] += m * (r[2]*vel[0] - r[0]*vel[2]);
+            L[2] += m * (r[0]*vel[1] - r[1]*vel[0]);
         }
 
         // calculate magnitude of L
@@ -391,7 +396,10 @@ namespace NBody{
         ios_base::openmode omode = snap_count==0 ? ios_base::out : ios_base::app;
         ofstream file_e(e_snaps_fname, omode);
         if (!file_e) { cerr << "MeshSerial::LeapfrogIntegate: could not open " << e_snaps_fname << endl; return; }
-        file_e << "snapshot,time,K,W\n";
+        if (snap_count == 0)
+        {
+            file_e << "snapshot,time,K,W\n";
+        }
         file_e << setprecision(10);
         file_e << snap_count << "," << this->_time << "," << this->_Ktot 
                << "," << this->_Wtot << "\n";

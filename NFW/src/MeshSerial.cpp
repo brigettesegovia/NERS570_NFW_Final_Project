@@ -136,7 +136,9 @@ namespace NBody
         this->_stencil_grad_z = Matrix (stencil_size, stencil_size);
         // calculate 1/(dx*dy*dz) (i.e. 1/volume of one cell) factor
         // needed to calculate Laplacian
-        double inv_cell_vol = 1.0 / (this->_dx*this->_dy*this->_dz);
+        double inv_dx2 = 1.0 / (this->_dx * this->_dx);
+        double inv_dy2 = 1.0 / (this->_dy * this->_dy);
+        double inv_dz2 = 1.0 / (this->_dz * this->_dz);
         // calculate 1/(12*di) for each dimension i for gradient
         double inv_12dx = 1.0 / (12.0*this->_dx);
         double inv_12dy = 1.0 / (12.0*this->_dy);
@@ -155,16 +157,16 @@ namespace NBody
                     // Laplacian first - 7 point stencil
                     // set diagonal 
                     // (subtract -6 times the value of potential at i,j,k)
-                    this->_stencil_laplacian.SetValue(m, m, -6.0*inv_cell_vol);
+                    this->_stencil_laplacian.SetValue(m, m, -2.0 * (inv_dx2 + inv_dy2 + inv_dz2));
                     // set various off-diagonals 
                     // (add the values of the potential at +/-1 of i,j,k in all 3 dimensions)
                     // have to account for phi=0 boundary conditions
-                    if (i<this->_nx-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i+1,j,k), inv_cell_vol);
-                    if (i>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i-1,j,k), inv_cell_vol);
-                    if (j<this->_ny-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j+1,k), inv_cell_vol);
-                    if (j>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j-1,k), inv_cell_vol);
-                    if (k<this->_nz-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j,k+1), inv_cell_vol);
-                    if (k>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j,k-1), inv_cell_vol);
+                    if (i<this->_nx-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i+1,j,k), inv_dx2);
+                    if (i>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i-1,j,k), inv_dx2);
+                    if (j<this->_ny-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j+1,k), inv_dy2);
+                    if (j>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j-1,k), inv_dy2);
+                    if (k<this->_nz-1) this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j,k+1), inv_dz2);
+                    if (k>0)           this->_stencil_laplacian.SetValue(m, Calc1DIndex(i,j,k-1), inv_dz2);
 
                     // now for the gradients (5-point stencils) - only have off-diagonals!
                     // x
@@ -214,8 +216,14 @@ namespace NBody
 
         // calculate c & s coefficicents used to zero out j-th element of column (v vector) 
         // with i-th element of column 
-        double c =  col[i] / sqrt(col[i]*col[i] + col[k]*col[k]);
-        double s = -col[k] / sqrt(col[i]*col[i] + col[k]*col[k]);
+        double denominator = sqrt(col[i]*col[i] + col[k]*col[k]);
+        double c = 1.0;
+        double s = 0.0;
+        if (denominator > 0.0)
+        {
+            c = col[i] / denominator;
+            s = -col[k] / denominator;
+        }
 
         for (size_t t=0; t<col.size(); t++)
         {
@@ -308,24 +316,36 @@ namespace NBody
             // sum over all components "beneath" current ym[i]
             double back_sum = 0.0;
             for (int j=i+1; j<static_cast<int>(m); j++) back_sum += R[i][j]*ym[j];
+            // Check for a singular or nearly singular diagonal element
+            if (abs(R[i][i]) < 1e-14)
+            {
+                cerr << "Error: Singular matrix encountered in GMRES least-squares solve." << endl;
+                return {ym, beta};
+            }
             // calculate ym[i]
             ym[i] = (z[i] - back_sum)/R[i][i];
         }
         
         // calculate residual while we're at it
         double res = 0.0;
-        vector<double> r(m+1, 0.0);
-        r[0] = beta; 
+        // vector<double> r(m+1, 0.0);
+        // r[0] = beta; 
         // get residual vector r
         for (size_t i=0; i<m+1; i++)
         {
             // don't need to sum over whole row because 
             // we know H is 0 below the first subdiagonal
             // vvv this is because H isn't square
-            size_t jstart = max(i-1, size_t(0));
-            for (size_t j=jstart; j<m; j++) r[i] -= H[i][j]*ym[j];
+            // size_t jstart = max(i-1, size_t(0));
+            // for (size_t j=jstart; j<m; j++) r[i] -= H[i][j]*ym[j];
             // add r[i]^2 to residual (squared)
-            res += r[i]*r[i];
+            // res += r[i]*r[i];
+            double ri = (i == 0) ? beta : 0.0;
+            for (size_t j = 0; j < m; j++)
+            {
+                ri -= H[i][j] * ym[j];
+            }
+            res+= ri *ri;
         }
         // get final residual
         res = sqrt(res);
@@ -357,6 +377,11 @@ namespace NBody
         double beta = 0.0;
         for (size_t t=0; t<mesh_size; t++) beta += r0[t]*r0[t];
         beta = sqrt(beta);
+        // Check whether the initial guess already satisfies the system
+        if (beta < tol)
+        {
+            return {phi0, beta};
+        }
         // calculate first basis vector for Krylov subspace from first residual
         // store basis vectors in vector of vectors
         // NOTE: these vectors make up the COLUMNS of the Krylov subspace's basis matrix
@@ -387,7 +412,13 @@ namespace NBody
             }
             
             // 2-norm of wj -> Hessenberg matrix element (j+1,j)
-            for (size_t t=0; t<mesh_size; t++) H[j+1][j] += wj[t]*wj[t];
+            for (size_t t=0; t<mesh_size; t++) 
+            {
+                H[j+1][j] += wj[t]*wj[t];
+            }
+            // Take the squart root to get the actual norm
+            H[j+1][j] = sqrt(H[j+1][j]);
+
             // if the 2-norm of wj is within tol of zero, stop iterating here and get xj & residual
             if (H[j+1][j]<tol)
             {
@@ -468,47 +499,42 @@ namespace NBody
     void MeshSerial::CalculatePotential(const size_t restart, const size_t maxiter, const double tol)
     {
         // temporary vector to store potential
-        // NOTE: try using the previous timestep's potential as a starting guess?
+        // Use the previous timestep's potential as the initial guess
         vector<double> potential_temp = _potential; //(this->_nx*this->_ny*this->_nz, 0.0);
         // temporary variable to store current iteration's residual
         double res = -1.0; // set to -1 so easy to tell if not being updated properly
         // whether to stop loop
-        bool stop = false; 
+        bool converged = false; 
         // iterate at most until we hit maxiter
         // so keep track of global iterations
-        size_t iter = 1;
+        size_t iter = 0;
         // this was probably not the most efficient implementation ever...
-        while ((iter <= maxiter) && (!stop))
+        while ((iter < maxiter) && (!converged))
         {
             // do main GMRES loop until hit restart
             // then last set of iterations' result 
             // becomes initial guess for new one
-            size_t m = 2;
-            while ((m<=restart) && (iter <= maxiter) && (!stop))
+            size_t m = (restart < (maxiter - iter)) ? restart : (maxiter - iter);
+            cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
+            // Run GMRES using the current potential as the initial guess
+            tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
+            // Extract the updated potential and residual
+            potential_temp = get<vector<double>>(temptuple);
+            res = get<double>(temptuple);
+            cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << endl;
+            cout << "residual = " << res << endl;
+            // Check for convergence
+            if (res < tol)
             {
-                cout << "iter=" << iter << "\n" << endl;
-
-                // get approximation of potential & residual from GMRES iteration
-                tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
-                // extract them from output tuple
-                potential_temp = get<vector<double>>(temptuple);
-                res = get<double>(temptuple);
-
-                cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << "\n" << endl;
-                cout << "residual = " << res << "\n" << endl;
-
-                // check if residual is within tolerance - stop looping if so
-                if (res < tol) stop = true;
-
-                m++;
-                iter++;
+                converged = true;
             }
-
+            // Account for the Krylov dimension used
+            iter += m;
         }
 
         // If we stopped because we hit the max number of iterations, 
         // tell the user GMRES failed to converge and stop the program.
-        if (iter >= maxiter)
+        if (!converged)
         {
             cerr << "Error on timestep " << this->_step << ":\n" << endl;
             cerr << "MeshSerial::CalculatePotential:GMRES failed to converge within maximimum number of iterations (" << maxiter << ").\n" << endl;
@@ -602,7 +628,7 @@ namespace NBody
         normal_distribution<double> normal_dist(0, vel_disp_stddev);
 
         // mesh center
-        vector<double> meshc = {(this->_nx * this->_dx)/2.0, (this->_ny * this->_dy)/2.0, (this->_nz * this->_dz)/2.0};
+        vector<double> meshc = {((this->_nx - 1) * this->_dx)/2.0, ((this->_ny - 1) * this->_dy)/2.0, ((this->_nz - 1) * this->_dz)/2.0};
 
         for (int i = 0; i < nParticles; i++) {
             double r = radius * pow(uniform_dist(gen), 1.0/3.0);
@@ -629,7 +655,11 @@ namespace NBody
      */
     size_t MeshSerial::Calc1DIndex(const size_t i, const size_t j, const size_t k)
     {
-        return (this->_nx)*(this->_ny)*i + (this->_ny)*j + k;
+        assert(i < this->_nx);
+        assert(j < this->_ny);
+        assert(k < this->_nz);
+
+        return i * (this->_ny * this->_nz) + j * this->_nz + k;
     }
 
     /**
@@ -642,16 +672,17 @@ namespace NBody
      */
     vector<size_t> MeshSerial::Calc3DIndex(const size_t q)
     {
+        assert(q < this->_nx * this->_ny * this->_nz);
+
         // vector containing 3D indices (i, j, k)
         vector<size_t> idx_3d(3);
-        // i (x)
-        idx_3d[0] = q / (this->_nx)*(this->_ny);
-        // j (y)
-        idx_3d[1] = (q - idx_3d[0]*(this->_nx)*(this->_ny)) / this->_ny;
-        // k (z)
-        idx_3d[2] = (q - idx_3d[0]*(this->_nx)*(this->_ny) - idx_3d[1]*this->_ny);
-
-        return idx_3d;
+        // Recover the x index (i)
+        idx_3d[0] = q / (this->_ny * this->_nz);
+        // Recover the y index (j)
+        idx_3d[1] = (q / this->_nz) % this->_ny;
+        // Recover the z index (k)
+        idx_3d[2] = q % this->_nz;
+            return idx_3d;
     }
     
 }

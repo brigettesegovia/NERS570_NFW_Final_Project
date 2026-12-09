@@ -104,6 +104,11 @@ namespace NBody
             void                          TrackProgress(ostream& out, const size_t res_prec);
             double                        PointMassPotential(const size_t p_idx, double* mtot_mesh, vector<double>* com_mesh);
 
+            // Getters for stencil test and should not impact simulation
+            const Matrix& GetLaplacianStencil() const noexcept { return _stencil_laplacian;}
+            const Matrix& GetGradientXStencil() const noexcept { return _stencil_grad_x;}
+            const Matrix& GetGradientYStencil() const noexcept { return _stencil_grad_y;}
+            const Matrix& GetGradientZStencil() const noexcept { return _stencil_grad_z;}
     };
 }
 

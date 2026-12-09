@@ -4,6 +4,7 @@
 #include <fstream>
 #include <chrono>
 #include <string>
+#include <cmath>
 
 using namespace std;
 
@@ -27,7 +28,7 @@ int main()
     // initial virial ratio
     double q = 0.5;
     // velocity dispersion
-    double sigma = q * NBody::G_GRAV * m / (5 * r);
+    double sigma = sqrt(q * NBody::G_GRAV * m / (5 * r));
     // number of particles
     int n_part = 20000;
     // ----- MESH ------
@@ -35,7 +36,7 @@ int main()
     size_t nx, ny, nz;
     nx = ny = nz = 64;
     // mesh cell sizes
-    size_t dx, dy, dz;
+    double dx, dy, dz;
     dx = dy = dz = 4.0*r / static_cast<double>(nx); // kpc
     // ----- INTEGRATION ------
     // end time
