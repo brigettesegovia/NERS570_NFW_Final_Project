@@ -1,5 +1,10 @@
 import numpy as np
 import matplotlib.pyplot as plt
+import os
+
+# Create a folder for the figures
+os.makedirs("figures", exist_ok=True)
+
 
 # 1. DEFINE THE ORIGINAL MATRIX AND RIGHT-HAND-SIDE VECTOR
 
@@ -10,6 +15,7 @@ A = np.array([
 ])
 
 b = np.array([1.0, 2.0, 3.0])
+
 
 # 2. ILU(0) FACTORIZATION
 
@@ -25,13 +31,16 @@ U = np.array([
     [0.0,  0.0,  56.0/15.0]
 ])
 
+
 # 3. FORWARD SUBSTITUTION: Lz = b
 
 z = np.linalg.solve(L, b)
 
+
 # 4. BACKWARD SUBSTITUTION: Ux = z
 
 x = np.linalg.solve(U, z)
+
 
 # 5. CALCULATE THE RESIDUAL
 
@@ -43,6 +52,7 @@ residual_norm = np.linalg.norm(residual_vector)
 
 # Compare against the exact solution
 exact_solution = np.linalg.solve(A, b)
+
 
 # 6. PRINT NUMERICAL RESULTS
 
@@ -74,6 +84,7 @@ print(residual_vector)
 
 print("\nRESIDUAL NORM:")
 print(residual_norm)
+
 
 # 7. FUNCTION TO PLOT MATRICES AS HEATMAPS
 
@@ -121,7 +132,16 @@ fig.suptitle(
 )
 
 plt.tight_layout()
+
+# Save figure
+fig.savefig(
+    "figures/ILU0_Factorization.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
 plt.show()
+
 
 # 9. VISUALIZE THE VECTORS DURING SUBSTITUTION
 
@@ -163,7 +183,16 @@ fig.suptitle(
 )
 
 plt.tight_layout()
+
+# Save figure
+fig.savefig(
+    "figures/ILU_Vector_Substitution.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
 plt.show()
+
 
 # 10. VISUALIZE THE RESIDUAL
 
@@ -187,4 +216,20 @@ ax.set_ylabel("Residual")
 ax.set_xticks(range(len(residual_vector)))
 
 plt.tight_layout()
+
+# Save figure
+fig.savefig(
+    "figures/ILU_Residual.png",
+    dpi=300,
+    bbox_inches="tight"
+)
+
 plt.show()
+
+
+# 11. CONFIRM SAVED FIGURES
+
+print("\nFIGURES SAVED SUCCESSFULLY:")
+print("figures/ILU0_Factorization.png")
+print("figures/ILU_Vector_Substitution.png")
+print("figures/ILU_Residual.png")
