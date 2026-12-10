@@ -204,7 +204,7 @@ namespace NBody{
                     particle_acc[1] += -w * partial_y_potential[q];
                     particle_acc[2] += -w * partial_z_potential[q];
                 }
-                cout << "particle " << pidx << " phi=" << particle_potential << "\n" << endl;
+                // cout << "particle " << pidx << " phi=" << particle_potential << "\n" << endl;
                 // assign acceleration to particle
                 particle.setAcc(particle_acc);
                 

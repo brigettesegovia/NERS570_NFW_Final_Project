@@ -515,14 +515,14 @@ namespace NBody
             // then last set of iterations' result 
             // becomes initial guess for new one
             size_t m = (restart < (maxiter - iter)) ? restart : (maxiter - iter);
-            cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
+            // cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
             // Run GMRES using the current potential as the initial guess
             tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
             // Extract the updated potential and residual
             potential_temp = get<vector<double>>(temptuple);
             res = get<double>(temptuple);
-            cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << endl;
-            cout << "residual = " << res << endl;
+            // cout << "phi[centerish] = " << potential_temp[potential_temp.size()/2] << endl;
+            // cout << "residual = " << res << endl;
             // Check for convergence
             if (res < tol)
             {
@@ -640,6 +640,40 @@ namespace NBody
             
             // originally hardcoded to 1.0, now variable
             _particles.emplace_back(total_mass/nParticles, pos, vel);
+        }
+    }
+
+    void MeshSerial::InitializeParticlesUnif(const size_t N, const double M, const double R, const double Q, const unsigned seed)
+    {
+        cout << "Initializing particles in serial mesh..." << endl;
+        mt19937_64 rng(seed);
+        uniform_real_distribution<double> uniform(-1.0, 1.0);
+
+        // uniform sphere: W = -3/5 G M^2 / R, K = 3/2 M sigma^2  ->  sigma^2 = Q G M / (5 R)
+        const double sigma = sqrt(Q * G_GRAV * M / (5.0 * R));
+        normal_distribution<double> gauss(0.0, sigma);
+
+        _particles.reserve(N);
+        const double m = M / static_cast<double>(N);
+        vector<double> comPos = {0, 0, 0}, comVel = {0, 0, 0};
+
+        while (_particles.size() < N)
+        {
+            // rejection-sample a point in the unit ball
+            const double x = uniform(rng), y = uniform(rng), z = uniform(rng);
+            if (x*x + y*y + z*z > 1.0) { continue; }
+            const vector<double> pos = {R*x, R*y, R*z};
+            const vector<double> vel = {gauss(rng), gauss(rng), gauss(rng)};
+            for (size_t d = 0; d < 3; d++) { comPos[d] += pos[d] / N; comVel[d] += vel[d] / N; }
+            _particles.emplace_back(m, pos, vel);
+        }
+
+        // shift to the center-of-mass frame so the halo stays centered in the box
+        for (DMparticle& p : _particles)
+        {
+            const vector<double> x = p.getPos(), v = p.getVel();
+            p.setPos(x[0] - comPos[0], x[1] - comPos[1], x[2] - comPos[2]);
+            p.setVel(v[0] - comVel[0], v[1] - comVel[1], v[2] - comVel[2]);
         }
     }
 

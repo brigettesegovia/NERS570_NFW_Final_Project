@@ -86,6 +86,7 @@ namespace NBody
             void                          UpdateParticlePositions(const double dt);
             void                          UpdateParticleVelocities(const double dt);
             void                          InitializeParticles(const int nParticles = 100000, const double radius = 10, const double vel_disp_stddev = 0.05, const double total_mass = 1.0);
+            void                          InitializeParticlesUnif(const size_t N, const double M, const double R, const double Q, const unsigned seed);
             size_t                        Calc1DIndex(const size_t i, const size_t j, const size_t k);
             vector<size_t>                Calc3DIndex(const size_t q);
             // GMRES methods

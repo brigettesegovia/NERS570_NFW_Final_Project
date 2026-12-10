@@ -17,7 +17,7 @@ using chrono::seconds;
 int main()
 {
     // MAIN PARAMS FOR SIM
-    // trying to match parallel test
+    // trying to match parallel test - but didn't! oops.
     
     // ----- HALO ------
     // initial uniform sphere radius
@@ -54,7 +54,7 @@ int main()
     // how often to display progress
     size_t ndt_track = 5;
     // snapshot filename (path) prefix
-    string snap_prefix = "/home/hangaa/NERS570/F26/final_project/NERS570_NFW_Final_Project/test/testrun";
+    string snap_prefix = "/home/hangaa/NERS570/F26/final_project/NERS570_NFW_Final_Project/test/run1/testrun";
     // progress tracking output will be sent to the default cout
     // allowing us to pipe results both into there and a log file
 
@@ -62,7 +62,7 @@ int main()
 
     // initialize the mesh
     NBody::MeshSerial mesh(nx, ny, nz, dx, dy, dz);
-    // initialize the particle distribution as a uniform sphere
+    // initialize the particle distribution as a Gaussian(?) not actually a uniform sphere oops
     mesh.InitializeParticles(n_part, r, sigma, m);
 
     // RUN THE INTEGRATOR

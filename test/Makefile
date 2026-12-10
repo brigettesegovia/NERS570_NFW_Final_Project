@@ -15,5 +15,8 @@ cpath = /home/hangaa/NERS570/F26/final_project/NERS570_NFW_Final_Project/NFW/src
 test1.exe : run_sim_test1.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
 	$(CC) $(optflags) -I$(incl) -std=c++2a -o test1.exe run_sim_test1.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
 
+test2.exe : run_sim_test2.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+	$(CC) $(optflags) -I$(incl) -std=c++2a -o test2.exe run_sim_test2.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+
 clean:
-	rm test1.exe
+	rm *.exe
