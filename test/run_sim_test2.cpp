@@ -48,11 +48,11 @@ int main()
     // timestep length
     double dt = 2e-4; // kpc*(km/s)
     // tolerance for GMRES convergence
-    double tol = 1e-5;
+    double tol = 1e-3;
     // GMRES restart
     size_t restart = 100;
     // maximum number of iterations for GMRES
-    size_t maxiter = 1000;
+    size_t maxiter = 10000;
     // how often to save timesteps
     size_t ndt_save = 5;
     // how often to display progress

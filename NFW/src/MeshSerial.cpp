@@ -517,7 +517,7 @@ namespace NBody
             // then last set of iterations' result 
             // becomes initial guess for new one
             // size_t m = (restart < (maxiter - iter)) ? restart : (maxiter - iter);
-            cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
+            // cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
             // Run GMRES using the current potential as the initial guess
             tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
             // Extract the updated potential and residual

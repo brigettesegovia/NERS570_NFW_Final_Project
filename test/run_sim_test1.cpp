@@ -54,7 +54,7 @@ int main()
     // how often to display progress
     size_t ndt_track = 5;
     // snapshot filename (path) prefix
-    string snap_prefix = "/home/hangaa/NERS570/F26/final_project/NERS570_NFW_Final_Project/test/run1/testrun";
+    string snap_prefix = "/home/hangaa/NERS570/F26/final_project/NERS570_NFW_Final_Project/test/run1/testrun2";
     // progress tracking output will be sent to the default cout
     // allowing us to pipe results both into there and a log file
 
