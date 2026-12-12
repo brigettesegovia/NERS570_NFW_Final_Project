@@ -48,7 +48,7 @@ int main()
     // timestep length
     double dt = 2e-4; // kpc*(km/s)
     // tolerance for GMRES convergence
-    double tol = 1;
+    double tol = 1.0;
     // GMRES restart
     size_t restart = 100;
     // maximum number of iterations for GMRES
