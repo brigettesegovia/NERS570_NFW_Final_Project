@@ -1,0 +1,12 @@
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00000.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00001.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00002.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00003.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00004.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00005.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00006.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00007.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00008.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00009.csv
+MeshSerial::LeapfrogIntegate: could not open /home/stumbarg/NERS570/F26/NERS570_NFW_Final_Project/test/run3/run3_00010.csv
+[2026-12-12T13:30:46.012] error: *** JOB 864818 ON gl3072 CANCELLED AT 2026-12-12T13:30:46 DUE TO TIME LIMIT ***
