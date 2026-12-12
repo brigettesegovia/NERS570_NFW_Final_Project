@@ -134,7 +134,7 @@ namespace NBody
         this->_stencil_grad_x = Matrix (stencil_size, stencil_size);
         this->_stencil_grad_y = Matrix (stencil_size, stencil_size);
         this->_stencil_grad_z = Matrix (stencil_size, stencil_size);
-        // calculate 1/(dx*dy*dz) (i.e. 1/volume of one cell) factor
+        // calculate 1/(di^2) factor for each dimension i
         // needed to calculate Laplacian
         double inv_dx2 = 1.0 / (this->_dx * this->_dx);
         double inv_dy2 = 1.0 / (this->_dy * this->_dy);
@@ -345,7 +345,7 @@ namespace NBody
             {
                 ri -= H[i][j] * ym[j];
             }
-            res+= ri *ri;
+            res+= ri*ri;
         }
         // get final residual
         res = sqrt(res);
@@ -508,14 +508,16 @@ namespace NBody
         // iterate at most until we hit maxiter
         // so keep track of global iterations
         size_t iter = 0;
+        // Krylov dimension size - start at 2 because you can't have a 1x1 matrix lol
+        size_t m = 2;
         // this was probably not the most efficient implementation ever...
         while ((iter < maxiter) && (!converged))
         {
             // do main GMRES loop until hit restart
             // then last set of iterations' result 
             // becomes initial guess for new one
-            size_t m = (restart < (maxiter - iter)) ? restart : (maxiter - iter);
-            // cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
+            // size_t m = (restart < (maxiter - iter)) ? restart : (maxiter - iter);
+            cout << "GMRES iteration: " << iter << " (Krylov dimension = " << m << ")" << endl;
             // Run GMRES using the current potential as the initial guess
             tuple<vector<double>, double> temptuple = GMRES(potential_temp, m, tol);
             // Extract the updated potential and residual
@@ -529,7 +531,9 @@ namespace NBody
                 converged = true;
             }
             // Account for the Krylov dimension used
-            iter += m;
+            iter += m-1;
+            // update m based on restart: m +=1 if below restart, reset to 2 otherwise
+            m = (m < restart) ? m+1 : 2;
         }
 
         // If we stopped because we hit the max number of iterations, 
@@ -641,6 +645,9 @@ namespace NBody
             // originally hardcoded to 1.0, now variable
             _particles.emplace_back(total_mass/nParticles, pos, vel);
         }
+
+        // save total mass
+        this->_Mtot = total_mass;
     }
 
     void MeshSerial::InitializeParticlesUnif(const size_t N, const double M, const double R, const double Q, const unsigned seed)
@@ -675,6 +682,9 @@ namespace NBody
             p.setPos(x[0] - comPos[0], x[1] - comPos[1], x[2] - comPos[2]);
             p.setVel(v[0] - comVel[0], v[1] - comVel[1], v[2] - comVel[2]);
         }
+
+        // save total mass
+        this->_Mtot = M;
     }
 
     /**
