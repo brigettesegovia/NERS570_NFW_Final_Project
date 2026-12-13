@@ -676,10 +676,14 @@ namespace NBody
         }
 
         // shift to the center-of-mass frame so the halo stays centered in the box
+        // also CoM frame to box center because otherwise it's not *actually* centered in the box
+        // only need to modify position for that, not velocity
+        // mesh center
+        vector<double> meshc = {((this->_nx - 1) * this->_dx)/2.0, ((this->_ny - 1) * this->_dy)/2.0, ((this->_nz - 1) * this->_dz)/2.0};
         for (DMparticle& p : _particles)
         {
             const vector<double> x = p.getPos(), v = p.getVel();
-            p.setPos(x[0] - comPos[0], x[1] - comPos[1], x[2] - comPos[2]);
+            p.setPos(x[0] - comPos[0] - meshc[0], x[1] - comPos[1] - meshc[1], x[2] - comPos[2] - meshc[2]);
             p.setVel(v[0] - comVel[0], v[1] - comVel[1], v[2] - comVel[2]);
         }
 
