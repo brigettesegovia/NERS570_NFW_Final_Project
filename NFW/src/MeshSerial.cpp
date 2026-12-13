@@ -683,7 +683,7 @@ namespace NBody
         for (DMparticle& p : _particles)
         {
             const vector<double> x = p.getPos(), v = p.getVel();
-            p.setPos(x[0] - comPos[0] - meshc[0], x[1] - comPos[1] - meshc[1], x[2] - comPos[2] - meshc[2]);
+            p.setPos(x[0] - comPos[0] + meshc[0], x[1] - comPos[1] + meshc[1], x[2] - comPos[2] + meshc[2]);
             p.setVel(v[0] - comVel[0], v[1] - comVel[1], v[2] - comVel[2]);
         }
 
