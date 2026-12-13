@@ -1,0 +1,4 @@
+# Simulation outputs
+test/run*/
+test/map_run/
+test/valgrind_run/

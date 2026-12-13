@@ -141,6 +141,105 @@ ILU : + BackwardSolve(rhs): vector<double>
 ILU : + GetL(): const Matrix&
 ILU : + GetU(): const Matrix&
 
+
+class AccelerationField <<abstract>>
+AccelerationField : + CalculateAccelerations(particles: vector<DMparticle>, acc: vector<array<double,3>>): void
+AccelerationField : + PotentialEnergy(particles: vector<DMparticle>): double
+AccelerationField : + Status(): string
+AccelerationField : + ~AccelerationField()
+
+class AnalyticNFWField
+AnalyticNFWField : - rho_s : double
+AnalyticNFWField : - r_s : double
+AnalyticNFWField : - G : double
+
+AnalyticNFWField : + AnalyticNFWField(rho_s: double, r_s: double, G: double)
+AnalyticNFWField : + getRhoS(): double
+AnalyticNFWField : + getRs(): double
+AnalyticNFWField : + Density(r: double): double
+AnalyticNFWField : + EnclosedMass(r: double): double
+AnalyticNFWField : + Potential(r: double): double
+AnalyticNFWField : + CircularVelocity(r: double): double
+AnalyticNFWField : + CalculateAccelerations(particles, acc): void
+AnalyticNFWField : + PotentialEnergy(particles): double
+
+class PMGravitySerial
+PMGravitySerial : - n : size_t
+PMGravitySerial : - L : double
+PMGravitySerial : - h : double
+PMGravitySerial : - xmin : double
+PMGravitySerial : - G : double
+PMGravitySerial : - tol : double
+PMGravitySerial : - maxIter : size_t
+PMGravitySerial : - omega : double
+PMGravitySerial : - density : vector<double>
+PMGravitySerial : - potential : vector<double>
+PMGravitySerial : - massOnGrid : double
+PMGravitySerial : - comOnGrid : array<double,3>
+PMGravitySerial : - nOutside : size_t
+PMGravitySerial : - lastIterations : size_t
+PMGravitySerial : - lastResidual : double
+PMGravitySerial : - potentialInitialized : bool
+PMGravitySerial : - idx(i,j,k): size_t
+PMGravitySerial : - Locate(x,cell,frac): bool
+PMGravitySerial : - CICWeight(frac,di,dj,dk): double
+PMGravitySerial : - InterpolatePotential(cell,frac): double
+PMGravitySerial : - MonopolePotential(x): double
+PMGravitySerial : - MonopoleAcceleration(x): array<double,3>
+PMGravitySerial : - ResidualNorm(): double
+
+PMGravitySerial : + PMGravitySerial(n: size_t, L: double, G: double, tol: double, maxIter: size_t)
+PMGravitySerial : + getN(): size_t
+PMGravitySerial : + getL(): double
+PMGravitySerial : + getSpacing(): double
+PMGravitySerial : + getMassOnGrid(): double
+PMGravitySerial : + getNumOutside(): size_t
+PMGravitySerial : + getLastIterations(): size_t
+PMGravitySerial : + getLastResidual(): double
+PMGravitySerial : + getDensity(): vector<double>
+PMGravitySerial : + getPotential(): vector<double>
+PMGravitySerial : + CalculateDensity(particles): void
+PMGravitySerial : + CalculatePotential(): void
+PMGravitySerial : + CalculateAccelerations(particles,acc): void
+PMGravitySerial : + PotentialEnergy(particles): double
+PMGravitySerial : + Status(): string
+
+class LeapfrogSerial
+LeapfrogSerial : - particles : vector<DMparticle>
+LeapfrogSerial : - field : AccelerationField&
+LeapfrogSerial : - dt : double
+LeapfrogSerial : - time : double
+LeapfrogSerial : - step : size_t
+LeapfrogSerial : - acc : vector<array<double,3>>
+LeapfrogSerial : - accCurrent : bool
+LeapfrogSerial : - E0 : double
+LeapfrogSerial : - E0set : bool
+LeapfrogSerial : - profileEdges : vector<double>
+
+LeapfrogSerial : + LeapfrogSerial(particles,field,dt)
+LeapfrogSerial : + getParticles(): vector<DMparticle>
+LeapfrogSerial : + getAccelerations(): vector<array<double,3>>
+LeapfrogSerial : + getTime(): double
+LeapfrogSerial : + getDt(): double
+LeapfrogSerial : + getStep(): size_t
+LeapfrogSerial : + setDt(dt): void
+LeapfrogSerial : + setProfileBins(rmin,rmax,nbins): void
+LeapfrogSerial : + UpdateAccelerations(): void
+LeapfrogSerial : + Kick(dt): void
+LeapfrogSerial : + Drift(dt): void
+LeapfrogSerial : + Step(): void
+LeapfrogSerial : + Run(tEnd,outputEvery,snapshotPrefix,densityTol,logStream): void
+LeapfrogSerial : + KineticEnergy(): double
+LeapfrogSerial : + PotentialEnergy(): double
+LeapfrogSerial : + TotalEnergy(): double
+LeapfrogSerial : + AngularMomentum(): array<double,3>
+LeapfrogSerial : + CenterOfMass(): array<double,3>
+LeapfrogSerial : + RadialDensityProfile(edges): vector<double>
+LeapfrogSerial : + PrintDiagnosticsHeader(out): void
+LeapfrogSerial : + PrintDiagnostics(out): void
+LeapfrogSerial : + WriteSnapshot(filename): void
+
+
 'Relationships'
 DMparticle ..> MeshContribution : returns
 
@@ -154,5 +253,11 @@ MeshSerial *-- ILU : contains
 MeshSerial ..> MeshContribution : stores
 
 ILU --> Matrix : uses
+
+AccelerationField <|-- AnalyticNFWField
+AccelerationField <|-- PMGravitySerial
+
+LeapfrogSerial --> AccelerationField : uses
+LeapfrogSerial *-- DMparticle : stores particles
 
 @enduml

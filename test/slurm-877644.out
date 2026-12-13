@@ -1,0 +1,4 @@
+Error on timestep 0:
+
+MeshSerial::CalculatePotential:GMRES failed to converge within maximimum number of iterations (1000).
+

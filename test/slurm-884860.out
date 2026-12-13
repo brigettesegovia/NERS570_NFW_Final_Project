@@ -1,0 +1,8 @@
+
+    Provides Bioinformatics software.
+    For more information please use:
+
+        $ module help Bioinformatics
+
+
+[2026-12-12T18:56:55.292] error: *** JOB 884860 ON gl3126 CANCELLED AT 2026-12-12T18:56:55 DUE to SIGNAL Terminated ***

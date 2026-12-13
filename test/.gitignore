@@ -1,0 +1,38 @@
+# VS Code local settings
+.vscode/
+
+# Compiled executables
+/test/*.exe
+
+# SLURM output files
+/test/*.out
+
+# Test and simulation logs
+/test/*_log.txt
+/test/valgrind*.log
+
+# Simulation and profiling output directories
+/test/run1/
+/test/run2/
+/test/run3/
+/test/run5/
+/test/map/
+/test/valgrind/
+
+# SLURM output
+/test/*.out
+
+# Compiled executables
+/test/*.exe
+
+# Logs
+/test/*_log*.txt
+/test/valgrind*.log
+
+# MAP profiling output
+/test/*.map
+/test/*.html
+
+# Generated simulation directories (except run1)
+/test/run3/
+/test/run5/

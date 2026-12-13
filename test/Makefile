@@ -26,5 +26,19 @@ test3.exe : run_sim_test3.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Ma
 test4.exe : run_sim_test4.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
 	$(CC) $(optflags) -I$(incl) -std=c++2a -o test4.exe run_sim_test4.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
 
+test5.exe : run_sim_test5.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+	$(CC) $(optflags) -I$(incl) -std=c++2a -o test5.exe run_sim_test5.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+
+# Valgrind debugging build
+test5_valgrind.exe : run_sim_test5.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+	$(CC) -g -O1 -fno-omit-frame-pointer -I$(incl) -std=c++2a -o test5_valgrind.exe run_sim_test5.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+
+test5_map.exe : run_sim_test5.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+	$(CC) $(optflags) -g -I$(incl) -std=c++2a -o test5_map.exe run_sim_test5.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+
+# Valgrind debugging build
+test1_valgrind.exe : run_sim_test1.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+	$(CC) -g -O1 -fno-omit-frame-pointer -I$(incl) -std=c++2a -o test1_valgrind.exe run_sim_test1.cpp $(cpath)Mesh.cpp $(cpath)MeshSerial.cpp $(cpath)Matrix.cpp $(cpath)DMparticle.cpp $(cpath)ILU.cpp $(cpath)LeapfrogSerial.cpp
+
 clean:
 	rm *.exe
